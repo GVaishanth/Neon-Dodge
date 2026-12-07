@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   PLAYER_POV,
+  ENVELOPE_SCALE,
+  ENVELOPE_BASE_HALF_SIZE,
   ENVELOPE_HALF_SIZE,
   CORE_HIT_RADIUS,
   playerAabb,
@@ -91,8 +93,13 @@ const identityAxes = [
   { x: 0, y: 0, z: 1 }
 ];
 
-test('envelope hitbox dimensions match the visible rectangular craft', () => {
-  assert.deepEqual(ENVELOPE_HALF_SIZE, { x: 1.2, y: 0.74, z: 0.22 });
+test('envelope visual and collider dimensions are reduced by exactly 10%', () => {
+  assert.equal(ENVELOPE_SCALE, 0.9);
+  assert.deepEqual(ENVELOPE_BASE_HALF_SIZE, { x: 1.2, y: 0.74, z: 0.22 });
+  assert.deepEqual(ENVELOPE_HALF_SIZE, { x: 1.08, y: 0.666, z: 0.198 });
+  assert.equal(ENVELOPE_HALF_SIZE.x / ENVELOPE_BASE_HALF_SIZE.x, 0.9);
+  assert.equal(ENVELOPE_HALF_SIZE.y / ENVELOPE_BASE_HALF_SIZE.y, 0.9);
+  assert.equal(ENVELOPE_HALF_SIZE.z / ENVELOPE_BASE_HALF_SIZE.z, 0.9);
 });
 
 test('oriented envelope collider detects contact with an obstacle', () => {
