@@ -27,6 +27,9 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v6
 
+      - name: Run collision geometry tests
+        run: node --test tests/*.test.mjs
+
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
         with:
