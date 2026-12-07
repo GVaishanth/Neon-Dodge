@@ -6,6 +6,7 @@ import {
   playerAabb,
   packetAabb,
   aabbIntersects,
+  rotatedBoxIntersectsAabb,
   sphereIntersectsAabb,
   clampToRadius
 } from '../collision.mjs';
@@ -42,6 +43,34 @@ test('AABBs do not collide when packet depth has not reached the POV box', () =>
   const player = playerAabb({ x: 0, y: 0, z: 0 });
   const packet = packetAabb({ x: 0, y: 0, z: 5, w: 1, h: 1, d: 0.5 });
   assert.equal(aabbIntersects(player, packet), false);
+});
+
+
+test('rotated packet hitbox collides along its rotated long axis', () => {
+  const player = {
+    center: { x: 0.6, y: 0.6, z: 0 },
+    halfSize: { x: 0.05, y: 0.05, z: 0.2 }
+  };
+  const packet = { x: 0, y: 0, z: 0, w: 2, h: 0.2, d: 0.4, rotationZ: Math.PI / 4 };
+  assert.equal(rotatedBoxIntersectsAabb(player, packet), true);
+});
+
+test('rotated packet hitbox rejects a false collision in its broadphase corner', () => {
+  const player = {
+    center: { x: 0.7, y: -0.7, z: 0 },
+    halfSize: { x: 0.05, y: 0.05, z: 0.2 }
+  };
+  const packet = { x: 0, y: 0, z: 0, w: 2, h: 0.2, d: 0.4, rotationZ: Math.PI / 4 };
+  assert.equal(rotatedBoxIntersectsAabb(player, packet), false);
+});
+
+test('rotated packet hitbox rejects collisions outside packet depth', () => {
+  const player = {
+    center: { x: 0, y: 0, z: 1 },
+    halfSize: { x: 0.5, y: 0.5, z: 0.2 }
+  };
+  const packet = { x: 0, y: 0, z: 0, w: 2, h: 2, d: 0.4, rotationZ: 0 };
+  assert.equal(rotatedBoxIntersectsAabb(player, packet), false);
 });
 
 test('data core sphere collides with a face of the player box', () => {
