@@ -30,6 +30,8 @@ button{font:inherit;cursor:pointer}.start{pointer-events:auto;width:100%;padding
 .sub{font-size:9px;color:#7890ad;margin-top:12px;letter-spacing:.1em}
 .touch{position:fixed;bottom:72px;left:50%;transform:translateX(-50%);display:none;gap:10px;z-index:3;pointer-events:auto}
 .touch button{width:55px;height:48px;border:1px solid #70dce788;border-radius:12px;background:#08172bc9;color:#d9fbff;font-size:21px;backdrop-filter:blur(8px)}
+.debug-toggle{position:fixed;right:clamp(12px,2.5vw,25px);bottom:clamp(12px,2.5vw,25px);z-index:5;pointer-events:auto;padding:9px 12px;border:1px solid #75ffad77;border-radius:9px;background:#07172bd9;color:#aaffcb;font-size:9px;font-weight:850;letter-spacing:.13em;backdrop-filter:blur(8px)}
+.debug-toggle[aria-pressed="true"]{background:#173a2c;color:#caffdc;border-color:#75ffad}
 @media(pointer:coarse){.touch{display:flex}.tip{display:none}.bottom{justify-content:flex-end}}
 @media(max-height:600px){.panel{padding:18px}.desc{margin-bottom:10px}.controls{margin-bottom:12px}.touch{bottom:54px}}
 </style>
@@ -48,6 +50,7 @@ button{font:inherit;cursor:pointer}.start{pointer-events:auto;width:100%;padding
  <div class="bottom"><div class="tip">A / D OR ← / → : SHIFT LANES &nbsp; · &nbsp; W / S : DODGE VERTICALLY</div><div id="localSave">BEST SAVED ON THIS DEVICE</div></div>
 </div>
 <div class="touch"><button data-move="left" aria-label="Move left">←</button><button data-move="up" aria-label="Move up">↑</button><button data-move="down" aria-label="Move down">↓</button><button data-move="right" aria-label="Move right">→</button></div>
+<button class="debug-toggle" id="debugToggle" type="button" aria-pressed="false">HITBOXES: OFF</button>
 <div class="overlay" id="overlay">
  <div class="panel">
   <div class="kicker">FIBRE OPTIC SURVIVAL // 3D RUN</div>
