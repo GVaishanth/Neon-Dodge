@@ -2,23 +2,24 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   PLAYER_POV,
+  ENVELOPE_HALF_SIZE,
   CORE_HIT_RADIUS,
   playerAabb,
   packetAabb,
   aabbIntersects,
   rotatedBoxIntersectsAabb,
   sphereIntersectsAabb,
-  clampToRadius
+  clampToRadius,
+  obbIntersectsObb,
+  obbIntersectsAabb,
+  sphereIntersectsObb,
+  obbRadiusInDirection
 } from '../collision.mjs';
 
 test('player POV box is centred at the camera station on the cable path', () => {
   const box = playerAabb({ x: 1.25, y: -0.5, z: 20 });
   assert.deepEqual(box.center, { x: 1.25, y: -0.5, z: 21.7 });
-  assert.deepEqual(box.halfSize, {
-    x: PLAYER_POV.halfWidth,
-    y: PLAYER_POV.halfHeight,
-    z: PLAYER_POV.halfDepth
-  });
+  assert.deepEqual(box.halfSize, { x: PLAYER_POV.halfWidth, y: PLAYER_POV.halfHeight, z: PLAYER_POV.halfDepth });
 });
 
 test('packet hitbox uses the exact packet body dimensions', () => {
@@ -45,30 +46,20 @@ test('AABBs do not collide when packet depth has not reached the POV box', () =>
   assert.equal(aabbIntersects(player, packet), false);
 });
 
-
 test('rotated packet hitbox collides along its rotated long axis', () => {
-  const player = {
-    center: { x: 0.6, y: 0.6, z: 0 },
-    halfSize: { x: 0.05, y: 0.05, z: 0.2 }
-  };
+  const player = { center: { x: 0.6, y: 0.6, z: 0 }, halfSize: { x: 0.05, y: 0.05, z: 0.2 } };
   const packet = { x: 0, y: 0, z: 0, w: 2, h: 0.2, d: 0.4, rotationZ: Math.PI / 4 };
   assert.equal(rotatedBoxIntersectsAabb(player, packet), true);
 });
 
 test('rotated packet hitbox rejects a false collision in its broadphase corner', () => {
-  const player = {
-    center: { x: 0.7, y: -0.7, z: 0 },
-    halfSize: { x: 0.05, y: 0.05, z: 0.2 }
-  };
+  const player = { center: { x: 0.7, y: -0.7, z: 0 }, halfSize: { x: 0.05, y: 0.05, z: 0.2 } };
   const packet = { x: 0, y: 0, z: 0, w: 2, h: 0.2, d: 0.4, rotationZ: Math.PI / 4 };
   assert.equal(rotatedBoxIntersectsAabb(player, packet), false);
 });
 
 test('rotated packet hitbox rejects collisions outside packet depth', () => {
-  const player = {
-    center: { x: 0, y: 0, z: 1 },
-    halfSize: { x: 0.5, y: 0.5, z: 0.2 }
-  };
+  const player = { center: { x: 0, y: 0, z: 1 }, halfSize: { x: 0.5, y: 0.5, z: 0.2 } };
   const packet = { x: 0, y: 0, z: 0, w: 2, h: 2, d: 0.4, rotationZ: 0 };
   assert.equal(rotatedBoxIntersectsAabb(player, packet), false);
 });
@@ -92,4 +83,52 @@ test('movement clamping keeps the POV box centre inside the cable radius', () =>
 
 test('movement clamping leaves positions inside the cable radius unchanged', () => {
   assert.deepEqual(clampToRadius(2, -1), { x: 2, y: -1 });
+});
+
+const identityAxes = [
+  { x: 1, y: 0, z: 0 },
+  { x: 0, y: 1, z: 0 },
+  { x: 0, y: 0, z: 1 }
+];
+
+test('envelope hitbox dimensions match the visible rectangular craft', () => {
+  assert.deepEqual(ENVELOPE_HALF_SIZE, { x: 1.2, y: 0.74, z: 0.22 });
+});
+
+test('oriented envelope collider detects contact with an obstacle', () => {
+  const envelope = { center: { x: 0, y: 0, z: 0 }, halfSize: ENVELOPE_HALF_SIZE, axes: identityAxes };
+  const obstacle = { center: { x: 1.9, y: 0, z: 0 }, halfSize: { x: 0.8, y: 0.5, z: 0.3 }, axes: identityAxes };
+  assert.equal(obbIntersectsObb(envelope, obstacle), true);
+});
+
+test('oriented envelope collider rejects a separated obstacle', () => {
+  const envelope = { center: { x: 0, y: 0, z: 0 }, halfSize: ENVELOPE_HALF_SIZE, axes: identityAxes };
+  const obstacle = { center: { x: 0, y: 0, z: 0.8 }, halfSize: { x: 0.5, y: 0.5, z: 0.3 }, axes: identityAxes };
+  assert.equal(obbIntersectsObb(envelope, obstacle), false);
+});
+
+test('rotated envelope collider uses its actual orientation against an AABB', () => {
+  const angle = Math.PI / 2;
+  const rotated = {
+    center: { x: 0, y: 0, z: 0 },
+    halfSize: ENVELOPE_HALF_SIZE,
+    axes: [
+      { x: Math.cos(angle), y: Math.sin(angle), z: 0 },
+      { x: -Math.sin(angle), y: Math.cos(angle), z: 0 },
+      { x: 0, y: 0, z: 1 }
+    ]
+  };
+  assert.equal(obbIntersectsAabb(rotated, { center: { x: 0, y: 1.4, z: 0 }, halfSize: { x: 0.3, y: 0.3, z: 0.3 } }), true);
+});
+
+test('core sphere collects against the oriented envelope box', () => {
+  const envelope = { center: { x: 0, y: 0, z: 0 }, halfSize: ENVELOPE_HALF_SIZE, axes: identityAxes };
+  assert.equal(sphereIntersectsObb({ x: 1.6, y: 0, z: 0 }, 0.45, envelope), true);
+  assert.equal(sphereIntersectsObb({ x: 2.0, y: 0, z: 0 }, 0.45, envelope), false);
+});
+
+test('wall clearance uses the oriented envelope projection', () => {
+  const envelope = { center: { x: 0, y: 0, z: 0 }, halfSize: ENVELOPE_HALF_SIZE, axes: identityAxes };
+  assert.equal(obbRadiusInDirection(envelope, { x: 1, y: 0, z: 0 }), ENVELOPE_HALF_SIZE.x);
+  assert.equal(obbRadiusInDirection(envelope, { x: 0, y: 1, z: 0 }), ENVELOPE_HALF_SIZE.y);
 });

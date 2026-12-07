@@ -6,30 +6,20 @@ export const PLAYER_POV = Object.freeze({
   maxCenterRadius: 4.45
 });
 
+export const ENVELOPE_HALF_SIZE = Object.freeze({ x: 1.2, y: 0.74, z: 0.22 });
 export const CORE_HIT_RADIUS = 0.56;
 
 export function playerAabb(player, pov = PLAYER_POV) {
   return {
-    center: {
-      x: player.x,
-      y: player.y,
-      z: player.z + pov.forwardOffset
-    },
-    halfSize: {
-      x: pov.halfWidth,
-      y: pov.halfHeight,
-      z: pov.halfDepth
-    }
+    center: { x: player.x, y: player.y, z: player.z + pov.forwardOffset },
+    halfSize: { x: pov.halfWidth, y: pov.halfHeight, z: pov.halfDepth }
   };
 }
 
 export function packetAabb(packet) {
-  // The packet rotates around the cable axis. Use its rotated cross-section
-  // bounds so the collider always encloses the visible rectangular body.
   const angle = packet.rotationZ || 0;
   const cos = Math.abs(Math.cos(angle));
   const sin = Math.abs(Math.sin(angle));
-
   return {
     center: { x: packet.x, y: packet.y, z: packet.z },
     halfSize: {
@@ -41,16 +31,12 @@ export function packetAabb(packet) {
 }
 
 export function aabbIntersects(a, b) {
-  const axes = ['x', 'y', 'z'];
-  return axes.every(axis =>
-    Math.abs(a.center[axis] - b.center[axis]) <=
-    a.halfSize[axis] + b.halfSize[axis]
+  return ['x', 'y', 'z'].every(axis =>
+    Math.abs(a.center[axis] - b.center[axis]) <= a.halfSize[axis] + b.halfSize[axis]
   );
 }
 
 export function rotatedBoxIntersectsAabb(aabb, box) {
-  // Exact 2D OBB-vs-AABB SAT in the tunnel cross-section, plus an
-  // independent depth interval test. The packet rotates around local Z.
   const angle = box.rotationZ || 0;
   const cos = Math.cos(angle);
   const sin = Math.sin(angle);
@@ -58,7 +44,6 @@ export function rotatedBoxIntersectsAabb(aabb, box) {
   const dy = box.y - aabb.center.y;
   const packetHalfWidth = box.w / 2;
   const packetHalfHeight = box.h / 2;
-
   const packetExtentX = Math.abs(cos) * packetHalfWidth + Math.abs(sin) * packetHalfHeight;
   const packetExtentY = Math.abs(sin) * packetHalfWidth + Math.abs(cos) * packetHalfHeight;
 
@@ -72,13 +57,79 @@ export function rotatedBoxIntersectsAabb(aabb, box) {
 
   if (alongPacketX > packetHalfWidth + playerExtentOnPacketX) return false;
   if (alongPacketY > packetHalfHeight + playerExtentOnPacketY) return false;
-
   return Math.abs(box.z - aabb.center.z) <= aabb.halfSize.z + box.d / 2;
+}
+
+const dot = (a, b) => a.x * b.x + a.y * b.y + a.z * b.z;
+const cross = (a, b) => ({
+  x: a.y * b.z - a.z * b.y,
+  y: a.z * b.x - a.x * b.z,
+  z: a.x * b.y - a.y * b.x
+});
+const lengthSquared = v => dot(v, v);
+const WORLD_AXES = Object.freeze([
+  Object.freeze({ x: 1, y: 0, z: 0 }),
+  Object.freeze({ x: 0, y: 1, z: 0 }),
+  Object.freeze({ x: 0, y: 0, z: 1 })
+]);
+
+function projectionRadius(box, axis) {
+  return box.halfSize.x * Math.abs(dot(box.axes[0], axis)) +
+    box.halfSize.y * Math.abs(dot(box.axes[1], axis)) +
+    box.halfSize.z * Math.abs(dot(box.axes[2], axis));
+}
+
+/** Full 15-axis separating-axis test for two oriented 3D boxes. */
+export function obbIntersectsObb(a, b) {
+  const delta = {
+    x: b.center.x - a.center.x,
+    y: b.center.y - a.center.y,
+    z: b.center.z - a.center.z
+  };
+  const axes = [
+    ...a.axes,
+    ...b.axes,
+    ...a.axes.flatMap(axisA => b.axes.map(axisB => cross(axisA, axisB)))
+  ];
+
+  for (const axis of axes) {
+    if (lengthSquared(axis) < 1e-10) continue;
+    const distance = Math.abs(dot(delta, axis));
+    if (distance > projectionRadius(a, axis) + projectionRadius(b, axis) + 1e-9) return false;
+  }
+  return true;
+}
+
+/** Separating-axis test between an oriented box and an axis-aligned box. */
+export function obbIntersectsAabb(obb, aabb) {
+  const aligned = { center: aabb.center, halfSize: aabb.halfSize, axes: WORLD_AXES };
+  return obbIntersectsObb(obb, aligned);
+}
+
+/** Closest-point sphere test in the local axes of an oriented box. */
+export function sphereIntersectsObb(sphere, radius, box) {
+  const delta = {
+    x: sphere.x - box.center.x,
+    y: sphere.y - box.center.y,
+    z: sphere.z - box.center.z
+  };
+  let distanceSquared = 0;
+  for (let i = 0; i < 3; i += 1) {
+    const axis = box.axes[i];
+    const projected = dot(delta, axis);
+    const half = box.halfSize[['x', 'y', 'z'][i]];
+    const excess = Math.max(0, Math.abs(projected) - half);
+    distanceSquared += excess * excess;
+  }
+  return distanceSquared <= radius * radius;
+}
+
+export function obbRadiusInDirection(box, direction) {
+  return projectionRadius(box, direction);
 }
 
 export function sphereIntersectsAabb(sphere, radius, box) {
   let distanceSquared = 0;
-
   for (const axis of ['x', 'y', 'z']) {
     const min = box.center[axis] - box.halfSize[axis];
     const max = box.center[axis] + box.halfSize[axis];
@@ -86,14 +137,12 @@ export function sphereIntersectsAabb(sphere, radius, box) {
     const delta = sphere[axis] - closest;
     distanceSquared += delta * delta;
   }
-
   return distanceSquared <= radius * radius;
 }
 
 export function clampToRadius(x, y, maxRadius = PLAYER_POV.maxCenterRadius) {
   const radius = Math.hypot(x, y);
   if (radius <= maxRadius || radius === 0) return { x, y };
-
   const scale = maxRadius / radius;
   return { x: x * scale, y: y * scale };
 }

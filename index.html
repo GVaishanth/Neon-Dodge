@@ -3,62 +3,69 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<meta name="theme-color" content="#050713">
-<meta name="description" content="Race through the fibre-optic backbone. Dodge incoming data packets in a 3D neon cable.">
-<title>NEON DODGE // PACKET RUN</title>
+<meta name="theme-color" content="#030712">
+<meta name="description" content="Pilot a neon mail-packet through a twisting 3D Ethernet tunnel. Pitch, steer and roll to avoid data traffic and collect signal cores.">
+<title>NEON DODGE // PACKET FLIGHT</title>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
 <style>
-:root{color-scheme:dark;--cyan:#5cf6ff;--pink:#ff4bd8;--gold:#ffe28a}
-*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#050713;color:#eefaff;font-family:Inter,ui-sans-serif,system-ui,sans-serif;touch-action:none}
+:root{color-scheme:dark;--cyan:#5cf6ff;--pink:#ff4bd8;--gold:#ffe28a;--panel:#071528d9}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#030712;color:#eefaff;font-family:Inter,ui-sans-serif,system-ui,sans-serif;touch-action:none}
 #game{position:fixed;inset:0}canvas{display:block;width:100%;height:100%}
-.hud{position:fixed;inset:0;pointer-events:none;padding:clamp(12px,2.5vw,25px);display:flex;flex-direction:column;justify-content:space-between}
-.top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
-.brand{font-size:11px;letter-spacing:.25em;font-weight:950;color:var(--cyan);text-shadow:0 0 18px #5cf6ff99}
-.readouts{display:flex;gap:8px}.readout{min-width:78px;padding:8px 11px;background:#071126b8;border:1px solid #4a6d8b66;border-radius:10px;backdrop-filter:blur(10px)}
-.readout small{display:block;font-size:8px;letter-spacing:.17em;color:#8aa7c8}.readout b{font-size:19px;font-variant-numeric:tabular-nums}
+.hud{position:fixed;inset:0;pointer-events:none;padding:clamp(11px,2.3vw,24px);display:flex;flex-direction:column;justify-content:space-between}
+.top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}.brand{font-size:11px;letter-spacing:.23em;font-weight:950;color:var(--cyan);text-shadow:0 0 18px #5cf6ff99;padding-top:9px;white-space:nowrap}
+.brand span{color:#879bb7}.readouts{display:flex;gap:7px}.readout{min-width:75px;padding:8px 10px;background:var(--panel);border:1px solid #4a6d8b66;border-radius:10px;backdrop-filter:blur(10px)}.readout small{display:block;font-size:8px;letter-spacing:.14em;color:#8aa7c8}.readout b{font-size:18px;font-variant-numeric:tabular-nums}
 #score{color:var(--cyan)}#best{color:var(--gold)}#speed{color:#f7a8ee}
-.bottom{display:flex;align-items:end;justify-content:space-between;gap:12px}.tip{font-size:10px;letter-spacing:.12em;color:#9bb4d1;text-shadow:0 2px 8px #000}
-#localSave{font-size:9px;color:#7b91ad;letter-spacing:.12em}
-.overlay{position:fixed;inset:0;display:grid;place-items:center;padding:20px;background:radial-gradient(ellipse at center,#08162c88,#02040bbd);backdrop-filter:blur(5px);z-index:4}
-.overlay[hidden]{display:none!important}
-.panel{width:min(440px,100%);padding:clamp(22px,5vw,36px);border:1px solid #4d7894aa;border-radius:22px;background:linear-gradient(145deg,#0b1b32ed,#080b1cf2);box-shadow:0 25px 100px #000b,0 0 55px #24dfff20;text-align:center}
-.kicker{font-size:9px;letter-spacing:.32em;color:var(--cyan);font-weight:900}
-h1{font-size:clamp(34px,8vw,58px);letter-spacing:-.065em;line-height:.95;margin:13px 0 10px}h1 span{color:var(--cyan);text-shadow:0 0 24px #5cf6ff77}
-.desc{color:#a5b8d2;font-size:13px;line-height:1.6;margin:0 auto 19px;max-width:330px}
-.controls{display:flex;justify-content:center;gap:8px;flex-wrap:wrap;margin:0 0 20px}.controls span{font-size:9px;color:#b4c7dd;border:1px solid #304d69;border-radius:20px;padding:7px 10px}
-button{font:inherit;cursor:pointer}.start{pointer-events:auto;width:100%;padding:15px;border:0;border-radius:12px;background:linear-gradient(100deg,#59f6ff,#a4ffe3);color:#04101a;font-size:12px;font-weight:950;letter-spacing:.2em;box-shadow:0 7px 28px #5cf6ff33}
-.sub{font-size:9px;color:#7890ad;margin-top:12px;letter-spacing:.1em}
-.touch{position:fixed;bottom:72px;left:50%;transform:translateX(-50%);display:none;gap:10px;z-index:3;pointer-events:auto}
-.touch button{width:55px;height:48px;border:1px solid #70dce788;border-radius:12px;background:#08172bc9;color:#d9fbff;font-size:21px;backdrop-filter:blur(8px)}
-.debug-toggle{position:fixed;right:clamp(12px,2.5vw,25px);bottom:clamp(12px,2.5vw,25px);z-index:5;pointer-events:auto;padding:9px 12px;border:1px solid #75ffad77;border-radius:9px;background:#07172bd9;color:#aaffcb;font-size:9px;font-weight:850;letter-spacing:.13em;backdrop-filter:blur(8px)}
-.debug-toggle[aria-pressed="true"]{background:#173a2c;color:#caffdc;border-color:#75ffad}
-@media(pointer:coarse){.touch{display:flex}.tip{display:none}.bottom{justify-content:flex-end}}
-@media(max-height:600px){.panel{padding:18px}.desc{margin-bottom:10px}.controls{margin-bottom:12px}.touch{bottom:54px}}
+.bottom{display:flex;align-items:end;justify-content:space-between;gap:12px}.tip{font-size:10px;line-height:1.7;letter-spacing:.08em;color:#a2bddb;text-shadow:0 2px 8px #000}.telemetry{font-size:9px;letter-spacing:.13em;color:#b9d5e9;background:#06162bbd;border:1px solid #4a789466;padding:8px 11px;border-radius:9px;backdrop-filter:blur(8px);font-variant-numeric:tabular-nums}.telemetry span{margin-left:12px;color:#83f5ff}.telemetry span.danger{color:#ff6b9d;text-shadow:0 0 12px #ff397788}
+#localSave{font-size:9px;color:#7b91ad;letter-spacing:.1em;margin-left:auto}
+.overlay{position:fixed;inset:0;display:grid;place-items:center;padding:20px;background:radial-gradient(ellipse at center,#08172c88,#02040bd1);backdrop-filter:blur(6px);z-index:4}.overlay[hidden]{display:none!important}
+.panel{width:min(490px,100%);padding:clamp(22px,5vw,36px);border:1px solid #4d7894aa;border-radius:22px;background:linear-gradient(145deg,#0b1b32f2,#080b1cf5);box-shadow:0 25px 100px #000b,0 0 55px #24dfff20;text-align:center}
+.kicker{font-size:9px;letter-spacing:.32em;color:var(--cyan);font-weight:900}h1{font-size:clamp(34px,8vw,58px);letter-spacing:-.065em;line-height:.95;margin:13px 0 10px}h1 span{color:var(--cyan);text-shadow:0 0 24px #5cf6ff77}
+.desc{color:#a5b8d2;font-size:13px;line-height:1.6;margin:0 auto 18px;max-width:370px}.control-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin:0 auto 20px;max-width:360px}.control-grid div{border:1px solid #304d69;border-radius:9px;padding:8px 5px;color:#aec5dc;font-size:9px;line-height:1.4}.control-grid b{display:block;color:#e4fbff;font-size:12px;letter-spacing:.12em;margin-bottom:3px}
+.start{pointer-events:auto;width:100%;padding:15px;border:0;border-radius:12px;background:linear-gradient(100deg,#59f6ff,#a4ffe3);color:#04101a;font-size:12px;font-weight:950;letter-spacing:.2em;box-shadow:0 7px 28px #5cf6ff33}.sub{font-size:9px;color:#7890ad;margin-top:12px;letter-spacing:.1em}
+.touch-controls{position:fixed;left:14px;bottom:74px;display:none;gap:7px;z-index:3;pointer-events:auto}.key-row{display:flex;gap:7px}.touch-controls button{width:43px;height:42px;border:1px solid #70dce788;border-radius:11px;background:#08172bd9;color:#d9fbff;font-size:13px;font-weight:900;backdrop-filter:blur(8px);touch-action:none}.touch-controls button.pressed{background:#15516a;border-color:#9dffff;box-shadow:0 0 18px #50eaff66;color:white}
+.debug-toggle{position:fixed;right:clamp(12px,2.5vw,25px);bottom:clamp(12px,2.5vw,25px);z-index:5;pointer-events:auto;padding:9px 12px;border:1px solid #75ffad77;border-radius:9px;background:#07172bd9;color:#aaffcb;font-size:9px;font-weight:850;letter-spacing:.13em;backdrop-filter:blur(8px)}.debug-toggle[aria-pressed="true"]{background:#173a2c;color:#caffdc;border-color:#75ffad}
+@media(pointer:coarse){.touch-controls{display:flex;flex-direction:column}.tip{display:none}.bottom{justify-content:flex-end}.telemetry{margin-left:auto}.readout{min-width:65px;padding:7px 8px}}
+@media(max-width:520px){.top{align-items:flex-start}.brand{font-size:9px;letter-spacing:.16em}.readouts{gap:5px}.readout{min-width:57px}.readout small{font-size:7px}.readout b{font-size:15px}.telemetry{font-size:8px;padding:7px 8px}.touch-controls{left:10px;bottom:64px}.touch-controls button{width:39px;height:38px}.debug-toggle{bottom:12px}}
+@media(max-height:600px){.panel{padding:17px}.desc{margin-bottom:10px}.control-grid{margin-bottom:12px}.touch-controls{bottom:53px}}
 </style>
 </head>
 <body>
 <div id="game"></div>
 <div class="hud">
  <div class="top">
-  <div class="brand">NEON DODGE <span style="color:#8095b5">// PACKET RUN</span></div>
+  <div class="brand">NEON DODGE <span>// PACKET FLIGHT</span></div>
   <div class="readouts">
    <div class="readout"><small>DATA SCORE</small><b id="score">0000</b></div>
    <div class="readout"><small>PERSONAL BEST</small><b id="best">0000</b></div>
    <div class="readout"><small>LINK SPEED</small><b id="speed">1.0×</b></div>
   </div>
  </div>
- <div class="bottom"><div class="tip">A / D OR ← / → : SHIFT LANES &nbsp; · &nbsp; W / S : DODGE VERTICALLY</div><div id="localSave">BEST SAVED ON THIS DEVICE</div></div>
+ <div class="bottom">
+  <div class="tip">W / S PITCH · A / D HEADING · Q / E ROLL<br>FLY THROUGH THE OPENINGS · KEEP THE ENVELOPE OFF THE WALLS</div>
+  <div class="telemetry"><span id="attitude">P 0° &nbsp; H 0° &nbsp; R 0°</span><span id="clearance">3.84 m</span></div>
+  <div id="localSave">BEST SAVED ON THIS DEVICE</div>
+ </div>
 </div>
-<div class="touch"><button data-move="left" aria-label="Move left">←</button><button data-move="up" aria-label="Move up">↑</button><button data-move="down" aria-label="Move down">↓</button><button data-move="right" aria-label="Move right">→</button></div>
+<div class="touch-controls" aria-label="Flight controls">
+ <div class="key-row"><button data-key="q" aria-label="Roll clockwise">Q</button><button data-key="w" aria-label="Pitch forward">W</button><button data-key="e" aria-label="Roll anticlockwise">E</button></div>
+ <div class="key-row"><button data-key="a" aria-label="Steer left">A</button><button data-key="s" aria-label="Pitch backward">S</button><button data-key="d" aria-label="Steer right">D</button></div>
+</div>
 <button class="debug-toggle" id="debugToggle" type="button" aria-pressed="false">HITBOXES: OFF</button>
 <div class="overlay" id="overlay">
  <div class="panel">
-  <div class="kicker">FIBRE OPTIC SURVIVAL // 3D RUN</div>
+  <div class="kicker">ETHERNET BACKBONE // ENVELOPE FLIGHT</div>
   <h1>NEON <span>DODGE</span></h1>
-  <p class="desc" id="desc">You're a data packet racing inside a living ethernet cable. The line twists. Messages crawl, burst and collide. Find the gaps. Stay connected.</p>
-  <div class="controls"><span>← → SHIFT</span><span>W / S ALTITUDE</span><span>COLLECT DATA CORES</span></div>
+  <p class="desc" id="desc">You are inside the data packet. Pilot the envelope through a living Ethernet tunnel, avoid incoming traffic, skim past the walls and collect signal cores.</p>
+  <div class="control-grid">
+   <div><b>W / S</b>PITCH<br>NOSE FORWARD / BACK</div>
+   <div><b>A / D</b>HEADING<br>STEER LEFT / RIGHT</div>
+   <div><b>Q / E</b>ROLL<br>CLOCKWISE / ANTI</div>
+   <div><b>INERTIA</b>SMOOTH<br>FLIGHT RESPONSE</div>
+   <div><b>WALLS</b>REAL<br>COLLISION BOUNDARY</div>
+   <div><b>H</b>TOGGLE<br>HITBOX DEBUG</div>
+  </div>
   <button class="start" id="start">ENTER THE CABLE</button>
-  <div class="sub">NO POP-UPS DURING THE RUN. YOUR BEST STAYS ON THIS DEVICE.</div>
+  <div class="sub">THE LINK IS LOCAL. PERSONAL BESTS STAY ON THIS DEVICE.</div>
  </div>
 </div>
 <script type="module" src="game.js"></script>

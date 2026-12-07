@@ -21,5 +21,8 @@ jobs:
         with:
           node-version: 22
 
+      - name: Check game module syntax
+        run: node --input-type=module --check < game.js
+
       - name: Run collision regression tests
         run: node --test tests/*.test.mjs
