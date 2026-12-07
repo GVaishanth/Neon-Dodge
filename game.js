@@ -362,7 +362,8 @@ function buildEnvelope() {
   );
   collider.visible = false;
   collider.renderOrder = 30;
-  craft.add(collider);
+  collider.scale.setScalar(ENVELOPE_SCALE);
+  scene.add(collider);
   craft.userData.collider = collider;
   craft.scale.setScalar(ENVELOPE_SCALE);
 
@@ -521,7 +522,7 @@ function clearObjects() {
 function setHitboxDebug(enabled = !hitboxDebug) {
   // First-person is deliberately collision-transparent: its envelope outline is always visible.
   hitboxDebug = viewMode === 'first' ? true : enabled;
-  playerCraft.userData.collider.visible = hitboxDebug;
+  playerCraft.userData.collider.visible = viewMode === 'first' || hitboxDebug;
   for (const object of objects) object.collider.visible = hitboxDebug;
   for (const core of cores) core.collider.visible = hitboxDebug && !core.taken;
   const button = $('debugToggle');
@@ -547,6 +548,9 @@ function setViewMode(mode) {
   }
 
   camera.updateProjectionMatrix();
+  playerCraft.visible = viewMode !== 'first';
+  playerCraft.userData.collider.visible = viewMode === 'first' || hitboxDebug;
+  $('cameraMode').textContent = viewMode === 'first' ? 'FIRST PERSON · HITBOX ON' : 'THIRD PERSON';
   document.querySelectorAll('[data-view]').forEach(button => {
     const active = button.dataset.view === viewMode;
     button.setAttribute('aria-pressed', String(active));
@@ -630,8 +634,20 @@ addEventListener('keyup', event => {
 addEventListener('blur', () => activeKeys.clear());
 $('debugToggle').addEventListener('click', () => setHitboxDebug());
 document.querySelectorAll('[data-view]').forEach(button => {
-  button.addEventListener('click', () => setViewMode(button.dataset.view));
+  const activate = event => {
+    event.preventDefault();
+    event.stopPropagation();
+    setViewMode(button.dataset.view);
+  };
+  button.addEventListener('pointerup', activate);
+  button.addEventListener('click', activate);
 });
+document.addEventListener('click', event => {
+  const button = event.target.closest?.('[data-view]');
+  if (!button) return;
+  event.preventDefault();
+  setViewMode(button.dataset.view);
+}, true);
 
 document.querySelectorAll('[data-key]').forEach(button => {
   const key = button.dataset.key;
@@ -768,15 +784,17 @@ function update(dt) {
   player.worldQuaternion.copy(tunnelRotation(frame)).multiply(player.localQuaternion);
   playerCraft.position.copy(worldPosition);
   playerCraft.quaternion.copy(player.worldQuaternion);
+  playerCraft.userData.collider.position.copy(worldPosition);
+  playerCraft.userData.collider.quaternion.copy(player.worldQuaternion);
+  playerCraft.userData.collider.visible = viewMode === 'first' || hitboxDebug;
 
   const forwardWorld = new THREE.Vector3(0, 0, -1).applyQuaternion(player.worldQuaternion).normalize();
   const upWorld = new THREE.Vector3(0, 1, 0).applyQuaternion(player.worldQuaternion).normalize();
   if (viewMode === 'first') {
     // Sit just inside the rear half of the envelope, looking through its direction of travel.
-    camera.position.copy(worldPosition)
-      .addScaledVector(forwardWorld, -0.105);
+    camera.position.copy(worldPosition);
     camera.up.copy(upWorld);
-    camera.lookAt(worldPosition.clone().addScaledVector(forwardWorld, 16));
+    camera.lookAt(worldPosition.clone().addScaledVector(forwardWorld, 22));
   } else {
     camera.position.copy(worldPosition)
       .addScaledVector(forwardWorld, -7.4)
