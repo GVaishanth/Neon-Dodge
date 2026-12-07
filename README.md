@@ -52,3 +52,7 @@ The repository's `.github/workflows/deploy.yml` publishes the root directory to 
 - Personal best is stored locally in the browser using `localStorage` (`nd-best`). It does not sync between devices.
 - Three.js 0.160.0 is loaded from jsDelivr through an import map, so an internet connection is needed when opening the game.
 - No KUMODeck SDK, keys, cloud saves, or KUMODeck files are included.
+
+## Flight handling
+
+Pitch, heading, and roll use spring-assisted self-levelling. Holding a key applies steering torque; releasing it smoothly returns the envelope toward neutral instead of leaving it drifting toward a wall. Steering angles are bounded, and Q/E roll remains independent from heading.
