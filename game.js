@@ -1,105 +1,775 @@
 import * as THREE from 'three';
-import { PLAYER_POV, CORE_HIT_RADIUS, playerAabb, rotatedBoxIntersectsAabb, sphereIntersectsAabb, clampToRadius } from './collision.mjs';
-const root=document.querySelector('#game'),$=id=>document.getElementById(id);
-const scene=new THREE.Scene();scene.background=new THREE.Color(0x030611);scene.fog=new THREE.FogExp2(0x030611,.012);
-const camera=new THREE.PerspectiveCamera(76,innerWidth/innerHeight,.08,420);camera.rotation.order='YXZ';
-const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(devicePixelRatio,1.8));renderer.setSize(innerWidth,innerHeight);renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.25;root.appendChild(renderer.domElement);
-scene.add(new THREE.HemisphereLight(0x78dfff,0x180c38,1.15));
-const keyLight=new THREE.PointLight(0x42eaff,32,90);scene.add(keyLight);
-const curveAt=z=>new THREE.Vector3(Math.sin(z*.009)*4+Math.sin(z*.021)*.8,Math.sin(z*.0065)*2.2+Math.cos(z*.017)*.45,-z);
-const pathPoints=[];for(let z=0;z<=2600;z+=8)pathPoints.push(curveAt(z));
-const path=new THREE.CatmullRomCurve3(pathPoints,false,'catmullrom',.18);
-const cable=new THREE.Mesh(new THREE.TubeGeometry(path,1800,5.4,32,false),new THREE.MeshStandardMaterial({color:0x0a1930,metalness:.48,roughness:.36,side:THREE.BackSide,emissive:0x071a32,emissiveIntensity:.8}));scene.add(cable);
-const inner=new THREE.Mesh(new THREE.TubeGeometry(path,1800,5.15,32,false),new THREE.MeshBasicMaterial({color:0x071124,side:THREE.BackSide}));scene.add(inner);
-const frameAt=z=>{const t=path.getTangentAt(Math.min(.9999,z/2600)).normalize();let right=new THREE.Vector3().crossVectors(t,new THREE.Vector3(0,1,0)).normalize();if(right.length()<.1)right.set(1,0,0);const up=new THREE.Vector3().crossVectors(right,t).normalize();return{p:curveAt(z),t,right,up}};
-const ribs=new THREE.Group();scene.add(ribs);const ribGeo=new THREE.TorusGeometry(5.27,.035,6,48);for(let z=10;z<2600;z+=13){const f=frameAt(z),m=new THREE.Mesh(ribGeo,new THREE.MeshBasicMaterial({color:z%52===10?0x1b9cb9:0x24375c,transparent:true,opacity:.42}));m.position.copy(f.p);m.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),f.t);ribs.add(m)}
-// Four luminous conductor filaments run along the inside of the cable.
-for(let i=0;i<4;i++){const a=i*Math.PI/2+.35,pts=[];for(let z=0;z<=2600;z+=8){const f=frameAt(z);pts.push(f.p.clone().addScaledVector(f.right,Math.cos(a)*4.88).addScaledVector(f.up,Math.sin(a)*4.88))}const c=new THREE.CatmullRomCurve3(pts);scene.add(new THREE.Mesh(new THREE.TubeGeometry(c,1800,.045,6,false),new THREE.MeshBasicMaterial({color:[0x34eaff,0xff4bd8,0x9b78ff,0x54ffbb][i],toneMapped:false})))}
-const glow=new THREE.PointLight(0x25cfff,9,40);scene.add(glow);
-const player={x:0,y:0,targetX:0,targetY:0,z:0,inv:0};
-let objects=[],cores=[],score=0,best=Number(localStorage.getItem('nd-best')||0),running=false,last=0,elapsed=0,spawn=0,coreSpawn=0;
-let hitboxDebug=false;
-const povDebug=new THREE.LineSegments(
-  new THREE.EdgesGeometry(new THREE.BoxGeometry(PLAYER_POV.halfWidth*2,PLAYER_POV.halfHeight*2,PLAYER_POV.halfDepth*2)),
-  new THREE.LineBasicMaterial({color:0x75ffad,transparent:true,opacity:.95,depthTest:false})
+import {
+  ENVELOPE_HALF_SIZE,
+  CORE_HIT_RADIUS,
+  obbIntersectsObb,
+  sphereIntersectsObb,
+  obbRadiusInDirection
+} from './collision.mjs';
+import { createFlightState, stepFlight } from './flight.mjs';
+
+const root = document.querySelector('#game');
+const $ = id => document.getElementById(id);
+const LINK_LENGTH = 6000;
+const TUNNEL_HALF_WIDTH = 5.18;
+const TUNNEL_HALF_HEIGHT = 4.66;
+const TUNNEL_EXPONENT = 4;
+const FORWARD_SPEED = 14.2;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x020711);
+scene.fog = new THREE.FogExp2(0x020711, 0.0095);
+
+const camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.08, 520);
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.8));
+renderer.setSize(innerWidth, innerHeight);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.28;
+root.appendChild(renderer.domElement);
+
+scene.add(new THREE.HemisphereLight(0x8bdfff, 0x100a2a, 1.25));
+const keyLight = new THREE.PointLight(0x36dfff, 42, 100);
+const glowLight = new THREE.PointLight(0x9b43ff, 18, 65);
+scene.add(keyLight, glowLight);
+
+const curveAt = z => new THREE.Vector3(
+  Math.sin(z * 0.0065) * 4.0 + Math.sin(z * 0.017) * 0.8,
+  Math.sin(z * 0.0048) * 2.4 + Math.cos(z * 0.013) * 0.5,
+  -z
 );
-povDebug.visible=false;
-povDebug.renderOrder=20;
-scene.add(povDebug);
-function setHitboxDebug(enabled=!hitboxDebug){
-  hitboxDebug=enabled;
-  povDebug.visible=enabled;
-  for(const o of objects)if(o.collider)o.collider.visible=enabled;
-  for(const c of cores)if(c.collider)c.collider.visible=enabled&&!c.taken;
-  const button=$('debugToggle');
-  if(button){button.textContent='HITBOXES: '+(enabled?'ON':'OFF');button.setAttribute('aria-pressed',String(enabled));}
-}
-$('best').textContent=String(best).padStart(4,'0');
-const mat=(color,emissive=color)=>new THREE.MeshStandardMaterial({color,emissive,emissiveIntensity:1.5,metalness:.35,roughness:.28});
-function packetTexture(label,color){const c=document.createElement('canvas');c.width=512;c.height=256;const x=c.getContext('2d');x.fillStyle='#07162b';x.fillRect(0,0,512,256);x.strokeStyle=color;x.lineWidth=10;x.strokeRect(8,8,496,240);x.fillStyle=color;x.font='bold 42px monospace';x.textAlign='center';x.fillText(label,256,112);x.font='bold 22px monospace';x.fillStyle='#d4f6ff';x.fillText('DATA STREAM // '+(label==='SYNC'?'SLOW':'INCOMING'),256,164);return new THREE.CanvasTexture(c)}
-const labels=['PING','SYNC','HTTP','0101','VOICE','STREAM','PACKET','DNS'];
-function makePacket(z){const label=labels[Math.floor(Math.random()*labels.length)],fast=Math.random()<.43,w=rand(1.35,2.3),h=rand(.8,1.4),d=rand(.55,1.1);const g=new THREE.Group();const body=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat(fast?0x6b244d:0x164c68,fast?0xff278e:0x21dfff));g.add(body);const face=new THREE.Mesh(new THREE.PlaneGeometry(w*.92,h*.88),new THREE.MeshBasicMaterial({map:packetTexture(label,fast?'#ff61c8':'#67f5ff')}));face.position.z=d/2+.008;g.add(face);const edge=new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(w,h,d)),new THREE.LineBasicMaterial({color:fast?0xff66ca:0x5cf6ff}));g.add(edge);
-const collider=new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(w,h,d)),new THREE.LineBasicMaterial({color:fast?0xff3f91:0xffb45e,transparent:true,opacity:.98,depthTest:false}));
-collider.visible=hitboxDebug;collider.renderOrder=21;g.add(collider);
-const x=THREE.MathUtils.randFloat(-3.2,3.2),y=THREE.MathUtils.randFloat(-2.8,2.8);
-objects.push({g,z,x,y,w,h,d,fast,speed:fast?THREE.MathUtils.randFloat(21,31):THREE.MathUtils.randFloat(7,12),label,collider});
-scene.add(g);placeObject(objects[objects.length-1])}
-function makeCore(z){
-const g=new THREE.Group(),o=new THREE.Mesh(new THREE.IcosahedronGeometry(.32,1),new THREE.MeshBasicMaterial({color:0x9bfff0,wireframe:true}));
-g.add(o);
-const halo=new THREE.Mesh(new THREE.TorusGeometry(.52,.035,8,24),new THREE.MeshBasicMaterial({color:0x5cf6ff}));
-g.add(halo);
-const collider=new THREE.Mesh(
-  new THREE.SphereGeometry(CORE_HIT_RADIUS,16,12),
-  new THREE.MeshBasicMaterial({color:0xffe36e,wireframe:true,transparent:true,opacity:.9,depthTest:false})
+const pathPoints = [];
+for (let z = 0; z <= LINK_LENGTH; z += 8) pathPoints.push(curveAt(z));
+const path = new THREE.CatmullRomCurve3(pathPoints, false, 'catmullrom', 0.18);
+const frameCache = new Map();
+const frameAt = z => {
+  const cacheable = Math.abs(z / 8 - Math.round(z / 8)) < 1e-8;
+  const cacheKey = Math.round(z / 8);
+  if (cacheable && frameCache.has(cacheKey)) return frameCache.get(cacheKey);
+  const t = path.getTangentAt(Math.min(0.99995, Math.max(0, z / LINK_LENGTH))).normalize();
+  const right = new THREE.Vector3().crossVectors(t, new THREE.Vector3(0, 1, 0)).normalize();
+  if (right.length() < 0.1) right.set(1, 0, 0);
+  const up = new THREE.Vector3().crossVectors(right, t).normalize();
+  const frame = { p: curveAt(z), t, right, up };
+  if (cacheable) frameCache.set(cacheKey, frame);
+  return frame;
+};
+const tunnelRotation = frame => new THREE.Quaternion().setFromRotationMatrix(
+  new THREE.Matrix4().makeBasis(frame.right, frame.up, frame.t.clone().negate())
 );
-collider.visible=hitboxDebug;collider.renderOrder=22;g.add(collider);
-const x=THREE.MathUtils.randFloat(-3.2,3.2),y=THREE.MathUtils.randFloat(-2.8,2.8);
-cores.push({g,z,x,y,collider});scene.add(g);placeObject(cores[cores.length-1])
+
+// The tunnel is a softened rectangular prism rather than a circular tube.
+function crossSectionPoint(angle, halfWidth, halfHeight) {
+  const cosine = Math.cos(angle);
+  const sine = Math.sin(angle);
+  const power = 2 / TUNNEL_EXPONENT;
+  return {
+    x: halfWidth * Math.sign(cosine) * Math.pow(Math.abs(cosine), power),
+    y: halfHeight * Math.sign(sine) * Math.pow(Math.abs(sine), power)
+  };
 }
-function placeObject(o){const f=frameAt(Math.min(2590,o.z)),p=f.p.clone().addScaledVector(f.right,o.x).addScaledVector(f.up,o.y);o.g.position.copy(p);o.g.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(f.right,f.up,f.t.clone().negate()))}
-function rand(a,b){return a+Math.random()*(b-a)}
-function clear(){for(const o of [...objects,...cores])scene.remove(o.g);objects=[];cores=[]}
-function start(){clear();score=0;elapsed=0;spawn=.5;coreSpawn=2;player.z=0;player.x=0;player.y=0;player.targetX=0;player.targetY=0;running=true;$('overlay').hidden=true;last=performance.now();requestAnimationFrame(loop)}
-$('start').addEventListener('click',start);
-function finish(){running=false;best=Math.max(best,Math.floor(score));localStorage.setItem('nd-best',String(best));$('best').textContent=String(best).padStart(4,'0');$('desc').textContent='Connection lost. You transmitted '+Math.floor(score)+' data points. Your best run is '+best+'. Re-enter the cable and beat it.';$('localSave').textContent='PERSONAL BEST SAVED LOCALLY';$('start').textContent='RECONNECT';$('overlay').hidden=false}
-const dirs={left:[-1,0],right:[1,0],up:[0,1],down:[0,-1]};
-function move(dir){
-if(!running)return;
-const d=dirs[dir];
-const next=clampToRadius(player.targetX+d[0]*1.7,player.targetY+d[1]*1.55);
-player.targetX=next.x;player.targetY=next.y
+function wallPointAt(z, angle, halfWidth = TUNNEL_HALF_WIDTH, halfHeight = TUNNEL_HALF_HEIGHT) {
+  const frame = frameAt(z);
+  const point = crossSectionPoint(angle, halfWidth, halfHeight);
+  return frame.p.clone().addScaledVector(frame.right, point.x).addScaledVector(frame.up, point.y);
 }
-addEventListener('keydown',e=>{
-const k=e.key.toLowerCase();
-if(k==='h'){e.preventDefault();setHitboxDebug();return}
-const map={arrowleft:'left',a:'left',arrowright:'right',d:'right',arrowup:'up',w:'up',arrowdown:'down',s:'down'};
-if(map[k]){e.preventDefault();move(map[k])}
+function buildTunnelSurface(halfWidth, halfHeight, longitudinalLength = LINK_LENGTH, angularSegments = 80) {
+  const positions = [];
+  const indices = [];
+  const rows = Math.ceil(longitudinalLength / 8);
+  for (let row = 0; row <= rows; row += 1) {
+    const z = Math.min(LINK_LENGTH, row * 8);
+    const frame = frameAt(z);
+    for (let segment = 0; segment < angularSegments; segment += 1) {
+      const angle = segment * Math.PI * 2 / angularSegments;
+      const point = crossSectionPoint(angle, halfWidth, halfHeight);
+      const world = frame.p.clone().addScaledVector(frame.right, point.x).addScaledVector(frame.up, point.y);
+      positions.push(world.x, world.y, world.z);
+    }
+  }
+  for (let row = 0; row < rows; row += 1) {
+    for (let segment = 0; segment < angularSegments; segment += 1) {
+      const next = (segment + 1) % angularSegments;
+      const a = row * angularSegments + segment;
+      const b = (row + 1) * angularSegments + segment;
+      const c = (row + 1) * angularSegments + next;
+      const d = row * angularSegments + next;
+      indices.push(a, b, c, a, c, d);
+    }
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
+const cable = new THREE.Mesh(
+  buildTunnelSurface(5.56, 5.02, LINK_LENGTH, 80),
+  new THREE.MeshStandardMaterial({ color: 0x101c30, metalness: 0.72, roughness: 0.4, side: THREE.DoubleSide, emissive: 0x061327, emissiveIntensity: 0.75 })
+);
+scene.add(cable);
+const innerShell = new THREE.Mesh(
+  buildTunnelSurface(5.2, 4.68, LINK_LENGTH, 80),
+  new THREE.MeshBasicMaterial({ color: 0x071324, side: THREE.DoubleSide })
+);
+scene.add(innerShell);
+
+// Modular wall cladding: curved graphite panels, panel seams and embedded light channels.
+function buildWallPanels() {
+  const positions = [];
+  const colors = [];
+  const indices = [];
+  const seamPositions = [];
+  const angularPanels = 20;
+  const longitudinalStep = 22;
+  let vertex = 0;
+  const palette = [0x10243a, 0x142a42, 0x102039, 0x172a40];
+
+  for (let z0 = 0; z0 < LINK_LENGTH; z0 += longitudinalStep) {
+    const z1 = Math.min(LINK_LENGTH, z0 + longitudinalStep);
+    const row = Math.floor(z0 / longitudinalStep);
+    const frame0 = frameAt(z0);
+    const frame1 = frameAt(z1);
+    const panelPoint = (frame, angle) => {
+      const crossPoint = crossSectionPoint(angle, 5.13, 4.61);
+      return frame.p.clone().addScaledVector(frame.right, crossPoint.x).addScaledVector(frame.up, crossPoint.y);
+    };
+    for (let sector = 0; sector < angularPanels; sector += 1) {
+      const a0 = sector * Math.PI * 2 / angularPanels + 0.012;
+      const a1 = (sector + 1) * Math.PI * 2 / angularPanels - 0.012;
+      const corners = [panelPoint(frame0, a0), panelPoint(frame1, a0), panelPoint(frame1, a1), panelPoint(frame0, a1)];
+      for (const point of corners) positions.push(point.x, point.y, point.z);
+      const baseColor = new THREE.Color(palette[(row + sector * 3) % palette.length]);
+      const variation = ((row + sector) % 5 === 0) ? 0.88 : 1;
+      for (let i = 0; i < 4; i += 1) colors.push(baseColor.r * variation, baseColor.g * variation, baseColor.b * variation);
+      indices.push(vertex, vertex + 1, vertex + 2, vertex, vertex + 2, vertex + 3);
+      vertex += 4;
+
+      for (let edge = 0; edge < 4; edge += 1) {
+        const a = corners[edge];
+        const b = corners[(edge + 1) % 4];
+        seamPositions.push(a.x, a.y, a.z, b.x, b.y, b.z);
+      }
+      if (sector % 5 === 0 && row % 2 === 0) {
+        const midpointFrame = frameAt((z0 + z1) / 2);
+        const midpointCross = crossSectionPoint((a0 + a1) / 2, 5.13, 4.61);
+        const point = midpointFrame.p.clone().addScaledVector(midpointFrame.right, midpointCross.x).addScaledVector(midpointFrame.up, midpointCross.y);
+        const inner = point.clone().lerp(frameAt((z0 + z1) / 2).p, 0.12);
+        seamPositions.push(point.x, point.y, point.z, inner.x, inner.y, inner.z);
+      }
+    }
+  }
+
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
+  scene.add(new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({
+    vertexColors: true, metalness: 0.68, roughness: 0.48, side: THREE.DoubleSide,
+    emissive: 0x071421, emissiveIntensity: 0.45
+  })));
+
+  const seamGeometry = new THREE.BufferGeometry();
+  seamGeometry.setAttribute('position', new THREE.Float32BufferAttribute(seamPositions, 3));
+  scene.add(new THREE.LineSegments(seamGeometry, new THREE.LineBasicMaterial({ color: 0x31506b, transparent: true, opacity: 0.45 })));
+}
+buildWallPanels();
+
+// Structural arches follow the same rounded-rectangle wall profile.
+const ribs = new THREE.Group();
+scene.add(ribs);
+for (let z = 12; z < LINK_LENGTH; z += 24) {
+  const points = [];
+  const frame = frameAt(z);
+  for (let segment = 0; segment < 80; segment += 1) {
+    const crossPoint = crossSectionPoint(segment * Math.PI * 2 / 80, 5.055, 4.53);
+    points.push(frame.p.clone().addScaledVector(frame.right, crossPoint.x).addScaledVector(frame.up, crossPoint.y));
+  }
+  const emphasized = Math.floor(z / 24) % 4 === 0;
+  const ring = new THREE.LineLoop(
+    new THREE.BufferGeometry().setFromPoints(points),
+    new THREE.LineBasicMaterial({ color: emphasized ? 0x2aaecb : 0x263f5c, transparent: true, opacity: emphasized ? 0.82 : 0.58 })
+  );
+  // Points are already in world space; the group transform is intentionally left at identity.
+  ribs.add(ring);
+}
+
+// Eight circuit channels follow the softened rectangular cross-section.
+const traceColors = [0x39eaff, 0x2d8cff, 0x8a68ff, 0xff4bd8, 0x39eaff, 0x5affc2, 0x9b78ff, 0x2d8cff];
+for (let i = 0; i < 8; i += 1) {
+  const angle = i * Math.PI / 4 + 0.18;
+  const points = [];
+  for (let z = 0; z <= LINK_LENGTH; z += 8) points.push(wallPointAt(z, angle, 5.0, 4.48));
+  const trace = new THREE.CatmullRomCurve3(points, false, 'catmullrom', 0.12);
+  scene.add(new THREE.Mesh(
+    new THREE.TubeGeometry(trace, 4200, 0.026, 6, false),
+    new THREE.MeshBasicMaterial({ color: traceColors[i], toneMapped: false })
+  ));
+}
+
+// Wall-mounted signal lamps create depth cues and emphasize the side walls.
+const wallLamps = new THREE.Group();
+scene.add(wallLamps);
+for (let z = 60; z < LINK_LENGTH; z += 96) {
+  const frame = frameAt(z);
+  for (const angle of [Math.PI * 0.17, Math.PI * 0.83]) {
+    const lamp = new THREE.Mesh(
+      new THREE.BoxGeometry(0.1, 0.52, 0.12),
+      new THREE.MeshBasicMaterial({ color: (Math.floor(z / 96) % 2) ? 0x3beaff : 0xff4bd8, toneMapped: false })
+    );
+    const crossPoint = crossSectionPoint(angle, 4.94, 4.43);
+    lamp.position.copy(frame.p).addScaledVector(frame.right, crossPoint.x).addScaledVector(frame.up, crossPoint.y);
+    lamp.quaternion.copy(tunnelRotation(frame));
+    wallLamps.add(lamp);
+  }
+}
+
+// Precomputed support planes make the rounded rectangular wall a true collision boundary.
+const WALL_NORMALS = Array.from({ length: 64 }, (_, index) => {
+  const angle = index * Math.PI * 2 / 64;
+  return { x: Math.cos(angle), y: Math.sin(angle), z: 0 };
 });
-$('debugToggle').addEventListener('click',()=>setHitboxDebug());
-document.querySelectorAll('[data-move]').forEach(b=>{let timer;const d=b.dataset.move;b.addEventListener('pointerdown',e=>{e.preventDefault();move(d);timer=setInterval(()=>move(d),140)});['pointerup','pointercancel','pointerleave'].forEach(n=>b.addEventListener(n,()=>clearInterval(timer)))});
-function update(dt){elapsed+=dt;const difficulty=1+elapsed/45;const travel=13+Math.min(13,elapsed*.12);player.z+=travel*dt;player.x+=(player.targetX-player.x)*Math.min(1,dt*8);player.y+=(player.targetY-player.y)*Math.min(1,dt*8);score+=dt*(12+Math.floor(elapsed/20)*2);
-spawn-=dt;if(spawn<=0){makePacket(player.z+rand(105,155));spawn=Math.max(.34,rand(1.0,1.7)/Math.min(2.2,difficulty))}
-coreSpawn-=dt;if(coreSpawn<=0){makeCore(player.z+rand(65,100));coreSpawn=rand(3,5)}
-const povBox=playerAabb(player);
-for(const o of objects){
-o.g.rotation.z+=dt*(o.fast?1.1:.3);
-if(rotatedBoxIntersectsAabb(povBox,{...o,rotationZ:o.g.rotation.z})){finish();return}
+const wallBoundarySamples = Array.from({ length: 160 }, (_, index) =>
+  crossSectionPoint(index * Math.PI * 2 / 160, 5.08, 4.56)
+);
+const WALL_SUPPORT = WALL_NORMALS.map(normal => Math.max(...wallBoundarySamples.map(point => point.x * normal.x + point.y * normal.y)));
+
+const mat = (color, emissive = color) => new THREE.MeshStandardMaterial({
+  color, emissive, emissiveIntensity: 1.25, metalness: 0.42, roughness: 0.3
+});
+
+function makeRoundedRectangle(width, height, radius) {
+  const x = -width / 2;
+  const y = -height / 2;
+  const shape = new THREE.Shape();
+  shape.moveTo(x + radius, y);
+  shape.lineTo(x + width - radius, y);
+  shape.quadraticCurveTo(x + width, y, x + width, y + radius);
+  shape.lineTo(x + width, y + height - radius);
+  shape.quadraticCurveTo(x + width, y + height, x + width - radius, y + height);
+  shape.lineTo(x + radius, y + height);
+  shape.quadraticCurveTo(x, y + height, x, y + height - radius);
+  shape.lineTo(x, y + radius);
+  shape.quadraticCurveTo(x, y, x + radius, y);
+  return shape;
 }
-for(const c of cores){
-c.g.rotation.x+=dt*1.2;c.g.rotation.y+=dt*1.7;
-if(!c.taken&&sphereIntersectsAabb({x:c.x,y:c.y,z:c.z},CORE_HIT_RADIUS,povBox)){
-c.taken=true;score+=150;scene.remove(c.g)
+
+function addLine(group, points, color, opacity = 1, width = 1) {
+  const geometry = new THREE.BufferGeometry().setFromPoints(points.map(p => new THREE.Vector3(p[0], p[1], p[2] ?? 0)));
+  const line = new THREE.Line(geometry, new THREE.LineBasicMaterial({ color, transparent: opacity < 1, opacity, linewidth: width }));
+  group.add(line);
+  return line;
 }
+
+// The player's envelope is a complete 3D craft, not an avatar moving through lanes.
+function buildEnvelope() {
+  const craft = new THREE.Group();
+  const width = ENVELOPE_HALF_SIZE.x * 2;
+  const height = ENVELOPE_HALF_SIZE.y * 2;
+depth = ENVELOPE_HALF_SIZE.z * 2;
+  const bodyGeometry = new THREE.ExtrudeGeometry(makeRoundedRectangle(width, height, 0.15), {
+    depth, bevelEnabled: true, bevelSegments: 3, steps: 1,
+    bevelSize: 0.045, bevelThickness: 0.035, curveSegments: 10
+  });
+  bodyGeometry.translate(0, 0, -depth / 2);
+  const body = new THREE.Mesh(bodyGeometry, new THREE.MeshStandardMaterial({
+    color: 0x123653, emissive: 0x06243e, emissiveIntensity: 1.05,
+    metalness: 0.76, roughness: 0.26
+  }));
+  craft.add(body);
+
+  const face = new THREE.Mesh(
+    new THREE.ShapeGeometry(makeRoundedRectangle(width * 0.93, height * 0.91, 0.12)),
+    new THREE.MeshStandardMaterial({ color: 0x0a263e, emissive: 0x062b46, emissiveIntensity: 0.8, metalness: 0.54, roughness: 0.3, side: THREE.DoubleSide })
+  );
+  face.position.z = depth / 2 + 0.043;
+  craft.add(face);
+
+  const flapShape = new THREE.Shape();
+  flapShape.moveTo(-width * 0.43, height * 0.37);
+  flapShape.lineTo(width * 0.43, height * 0.37);
+  flapShape.lineTo(0, -height * 0.12);
+  flapShape.closePath();
+  const flap = new THREE.Mesh(
+    new THREE.ShapeGeometry(flapShape),
+    new THREE.MeshStandardMaterial({ color: 0x174866, emissive: 0x0a3d5a, emissiveIntensity: 1.15, metalness: 0.48, roughness: 0.3, side: THREE.DoubleSide })
+  );
+  flap.position.z = depth / 2 + 0.052;
+  craft.add(flap);
+
+  const faceZ = depth / 2 + 0.06;
+  const seamColor = 0x5cecff;
+  addLine(craft, [
+    [-width * 0.43, height * 0.37, faceZ], [0, -height * 0.12, faceZ], [width * 0.43, height * 0.37, faceZ]
+  ], seamColor, 0.94);
+  addLine(craft, [
+    [-width * 0.43, -height * 0.36, faceZ], [0, -height * 0.02, faceZ], [width * 0.43, -height * 0.36, faceZ]
+  ], 0x397eae, 0.78);
+
+  const seal = new THREE.Mesh(
+    new THREE.TorusGeometry(0.2, 0.032, 8, 28),
+    new THREE.MeshBasicMaterial({ color: 0x8effff, toneMapped: false })
+  );
+  seal.position.set(0, -0.04, faceZ + 0.018);
+  craft.add(seal);
+  const core = new THREE.Mesh(
+    new THREE.IcosahedronGeometry(0.105, 1),
+    new THREE.MeshBasicMaterial({ color: 0xb9ffff, wireframe: true, toneMapped: false })
+  );
+  core.position.copy(seal.position);
+  craft.add(core);
+
+  // A luminous inset identifies the packet as a vehicle carrying a live signal.
+  const window = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.54, 0.23),
+    new THREE.MeshBasicMaterial({ color: 0x164d68, transparent: true, opacity: 0.9, side: THREE.DoubleSide })
+  );
+  window.position.set(0, height * 0.24, faceZ + 0.012);
+  craft.add(window);
+  addLine(craft, [
+    [-0.24, height * 0.24, faceZ + 0.024], [0.24, height * 0.24, faceZ + 0.024]
+  ], 0x72f7ff, 0.95);
+
+  // Edge pips and short side vents give the craft readable orientation while rolling.
+  for (const sx of [-1, 1]) {
+    for (const sy of [-1, 1]) {
+      const pip = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 8), new THREE.MeshBasicMaterial({ color: sx === sy ? 0x4fffe1 : 0xff4bd8, toneMapped: false }));
+      pip.position.set(sx * (width * 0.43), sy * (height * 0.38), faceZ + 0.015);
+      craft.add(pip);
+    }
+    for (let i = 0; i < 3; i += 1) {
+      const vent = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.025, 0.018), new THREE.MeshBasicMaterial({ color: 0x42cfe9, toneMapped: false }));
+      vent.position.set(sx * (width * 0.32), -0.43 + i * 0.1, faceZ + 0.012);
+      craft.add(vent);
+    }
+  }
+
+  const trailMaterial = new THREE.MeshBasicMaterial({ color: 0x3beaff, transparent: true, opacity: 0.72, toneMapped: false });
+  for (const sx of [-0.55, 0.55]) {
+    const trail = new THREE.Mesh(new THREE.ConeGeometry(0.105, 1.25, 10, 1, true), trailMaterial);
+    trail.rotation.x = Math.PI / 2;
+    trail.position.set(sx, -0.03, 0.82);
+    craft.add(trail);
+  }
+  const collider = new THREE.LineSegments(
+    new THREE.EdgesGeometry(new THREE.BoxGeometry(width, height, depth)),
+    new THREE.LineBasicMaterial({ color: 0x88ffb7, transparent: true, opacity: 0.96, depthTest: false })
+  );
+  collider.visible = false;
+  collider.renderOrder = 30;
+  craft.add(collider);
+  craft.userData.collider = collider;
+
+  const light = new THREE.PointLight(0x35eaff, 13, 24);
+  light.position.set(0, 0, 0.65);
+  craft.add(light);
+  return craft;
 }
-objects=objects.filter(o=>{if(o.z<player.z-12){scene.remove(o.g);return false}return true});cores=cores.filter(c=>{if(c.taken||c.z<player.z-8){scene.remove(c.g);return false}return true});
-const f=frameAt(povBox.center.z);
-const pos=f.p.clone().addScaledVector(f.right,povBox.center.x).addScaledVector(f.up,povBox.center.y);
-camera.position.copy(pos);camera.up.copy(f.up);camera.lookAt(pos.clone().addScaledVector(f.t,12));const cameraRoll=-Math.sin(elapsed*.4)*.035;camera.rotateZ(cameraRoll);
-const povRotation=new THREE.Matrix4().makeBasis(f.right,f.up,f.t.clone().negate());
-povDebug.position.copy(pos);povDebug.quaternion.setFromRotationMatrix(povRotation);povDebug.rotateZ(cameraRoll);
-keyLight.position.copy(pos);glow.position.copy(pos);
-$('score').textContent=String(Math.floor(score)).padStart(4,'0');$('speed').textContent=(travel/13).toFixed(1)+'×'}
-function loop(now){if(!running)return;const dt=Math.min(.04,(now-last)/1000||0);last=now;update(dt);if(running){renderer.render(scene,camera);requestAnimationFrame(loop)}}
-function resize(){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)}addEventListener('resize',resize);
-renderer.render(scene,camera);
+
+const playerCraft = buildEnvelope();
+scene.add(playerCraft);
+const player = {
+  x: 0, y: 0, z: 8,
+  flight: createFlightState(),
+  localQuaternion: new THREE.Quaternion(),
+  worldQuaternion: new THREE.Quaternion(),
+  forwardLocal: new THREE.Vector3(0, 0, -1),
+  collider: null
+};
+player.collider = {
+  halfSize: ENVELOPE_HALF_SIZE,
+  axes: [new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, 1)]
+};
+
+let objects = [];
+let cores = [];
+let score = 0;
+let best = Number(localStorage.getItem('nd-best') || 0);
+let running = false;
+let last = 0;
+let elapsed = 0;
+let spawn = 0;
+let coreSpawn = 0;
+let hitboxDebug = false;
+let wallClearance = 99;
+const activeKeys = new Set();
+
+$('best').textContent = String(best).padStart(4, '0');
+
+function makePacket(z) {
+  const labels = ['PING', 'SYNC', 'HTTP', '0101', 'VOICE', 'STREAM', 'PACKET', 'DNS'];
+  const label = labels[Math.floor(Math.random() * labels.length)];
+  const fast = Math.random() < 0.43;
+  const w = rand(1.35, 2.3);
+  const h = rand(0.8, 1.4);
+  const d = rand(0.55, 1.1);
+  const group = new THREE.Group();
+  const packetMaterial = mat(fast ? 0x65264d : 0x164b66, fast ? 0xff278e : 0x21dfff);
+  const body = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), packetMaterial);
+  group.add(body);
+
+  const edge = new THREE.LineSegments(
+    new THREE.EdgesGeometry(new THREE.BoxGeometry(w, h, d)),
+    new THREE.LineBasicMaterial({ color: fast ? 0xff66ca : 0x5cf6ff })
+  );
+  group.add(edge);
+  const faceCanvas = document.createElement('canvas');
+  faceCanvas.width = 512;
+  faceCanvas.height = 256;
+  const context = faceCanvas.getContext('2d');
+  context.fillStyle = '#07162b';
+  context.fillRect(0, 0, 512, 256);
+  context.strokeStyle = fast ? '#ff61c8' : '#67f5ff';
+  context.lineWidth = 10;
+  context.strokeRect(8, 8, 496, 240);
+ context.textAlign = 'center';
+  context.fillStyle = context.strokeStyle;
+  context.font = 'bold 42px monospace';
+  context.fillText(label, 256, 112);
+  context.fillStyle = '#d4f6ff';
+  context.font = 'bold 22px monospace';
+  context.fillText('INCOMING DATA // ' + (fast ? 'HIGH PRIORITY' : 'STREAM'), 256, 164);
+  const texture = new THREE.CanvasTexture(faceCanvas);
+  const face = new THREE.Mesh(
+    new THREE.PlaneGeometry(w * 0.92, h * 0.88),
+    new THREE.MeshBasicMaterial({ map: texture, side: THREE.DoubleSide })
+  );
+  face.position.z = d / 2 + 0.008;
+  group.add(face);
+
+  const collider = new THREE.LineSegments(
+    new THREE.EdgesGeometry(new THREE.BoxGeometry(w, h, d)),
+    new THREE.LineBasicMaterial({ color: fast ? 0xff3f91 : 0xffb45e, transparent: true, opacity: 0.98, depthTest: false })
+  );
+  collider.visible = hitboxDebug;
+  collider.renderOrder = 29;
+  group.add(collider);
+
+  const packet = {
+    group, z, x: rand(-2.95, 2.95), y: rand(-2.8, 2.8), w, h, d,
+    fast, speed: fast ? rand(19, 27) : rand(7, 11),
+    angle: rand(-0.32, 0.32), angleSpeed: rand(-0.65, 0.65), collider
+  };
+  objects.push(packet);
+  scene.add(group);
+  placeObject(packet);
+}
+
+function makeCore(z) {
+  const group = new THREE.Group();
+  const crystal = new THREE.Mesh(
+    new THREE.IcosahedronGeometry(0.32, 1),
+    new THREE.MeshBasicMaterial({ color: 0x9bfff0, wireframe: true, toneMapped: false })
+  );
+  group.add(crystal);
+  const halo = new THREE.Mesh(
+    new THREE.TorusGeometry(0.52, 0.035, 8, 28),
+    new THREE.MeshBasicMaterial({ color: 0x5cf6ff, toneMapped: false })
+  );
+  group.add(halo);
+  const collider = new THREE.Mesh(
+    new THREE.SphereGeometry(CORE_HIT_RADIUS, 16, 12),
+    new THREE.MeshBasicMaterial({ color: 0xffe36e, wireframe: true, transparent: true, opacity: 0.9, depthTest: false })
+  );
+  collider.visible = hitboxDebug;
+  collider.renderOrder = 30;
+  group.add(collider);
+  const core = { group, z, x: rand(-2.9, 2.9), y: rand(-2.65, 2.65), collider, taken: false };
+  cores.push(core);
+  scene.add(group);
+  placeObject(core);
+}
+
+function placeObject(object) {
+  const frame = frameAt(Math.min(LINK_LENGTH - 8, object.z));
+  object.group.position.copy(frame.p)
+    .addScaledVector(frame.right, object.x)
+    .addScaledVector(frame.up, object.y);
+  object.group.quaternion.copy(tunnelRotation(frame));
+  if (object.angle) object.group.rotateZ(object.angle);
+}
+
+function disposeGroup(group) {
+  group.traverse(child => {
+    if (child.geometry) child.geometry.dispose();
+    if (child.material) {
+      const materials = Array.isArray(child.material) ? child.material : [child.material];
+      for (const material of materials) {
+        if (material.map) material.map.dispose();
+        material.dispose();
+      }
+    }
+  });
+}
+function clearObjects() {
+  for (const object of [...objects, ...cores]) {
+    scene.remove(object.group);
+    disposeGroup(object.group);
+  }
+  objects = [];
+  cores = [];
+}
+
+function setHitboxDebug(enabled = !hitboxDebug) {
+  hitboxDebug = enabled;
+  playerCraft.userData.collider.visible = enabled;
+  for (const object of objects) object.collider.visible = enabled;
+  for (const core of cores) core.collider.visible = enabled && !core.taken;
+  const button = $('debugToggle');
+  button.textContent = 'HITBOXES: ' + (enabled ? 'ON' : 'OFF');
+  button.setAttribute('aria-pressed', String(enabled));
+}
+
+function resetFlight() {
+  player.x = 0;
+  player.y = 0;
+  player.z = 8;
+  player.flight = createFlightState();
+  player.localQuaternion.identity();
+  activeKeys.clear();
+}
+
+function start() {
+  clearObjects();
+  score = 0;
+  elapsed = 0;
+  spawn = 0.65;
+  coreSpawn = 2.5;
+  resetFlight();
+  running = true;
+  $('overlay').hidden = true;
+  $('start').textContent = 'ENTER THE CABLE';
+  $('localSave').textContent = 'BEST SAVED ON THIS DEVICE';
+  last = performance.now();
+  requestAnimationFrame(loop);
+}
+$('start').addEventListener('click', start);
+
+function finish(reason, detail) {
+  running = false;
+  activeKeys.clear();
+  best = Math.max(best, Math.floor(score));
+  localStorage.setItem('nd-best', String(best));
+  $('best').textContent = String(best).padStart(4, '0');
+  $('desc').textContent = `${detail} You transmitted ${Math.floor(score)} data points. Your best run is ${best}.`;
+  $('localSave').textContent = reason === 'complete' ? 'LINK DESTINATION REACHED' : 'PERSONAL BEST SAVED LOCALLY';
+  $('start').textContent = reason === 'complete' ? 'RUN THE LINK AGAIN' : 'RECONNECT';
+  $('overlay').hidden = false;
+}
+
+function readFlightInput() {
+  return {
+    // Nose-down is a forward pitch; reversing the key raises the nose.
+    pitch: (activeKeys.has('s') ? 1 : 0) - (activeKeys.has('w') ? 1 : 0),
+    // A and D yaw the heading; roll remains an independent Q/E control.
+    yaw: (activeKeys.has('a') ? 1 : 0) - (activeKeys.has('d') ? 1 : 0),
+    roll: (activeKeys.has('e') ? 1 : 0) - (activeKeys.has('q') ? 1 : 0)
+  };
+}
+
+const controlledKeys = new Set(['w', 'a', 's', 'd', 'q', 'e', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright']);
+addEventListener('keydown', event => {
+  const key = event.key.toLowerCase();
+  if (key === 'h') {
+    event.preventDefault();
+    setHitboxDebug();
+    return;
+  }
+  if (!controlledKeys.has(key)) return;
+  event.preventDefault();
+  if (key.startsWith('arrow')) {
+    const mapped = { arrowup: 'w', arrowdown: 's', arrowleft: 'a', arrowright: 'd' }[key];
+    activeKeys.add(mapped);
+  } else activeKeys.add(key);
+});
+addEventListener('keyup', event => {
+  const key = event.key.toLowerCase();
+  if (key.startsWith('arrow')) {
+    const mapped = { arrowup: 'w', arrowdown: 's', arrowleft: 'a', arrowright: 'd' }[key];
+    activeKeys.delete(mapped);
+  } else activeKeys.delete(key);
+});
+addEventListener('blur', () => activeKeys.clear());
+$('debugToggle').addEventListener('click', () => setHitboxDebug());
+
+document.querySelectorAll('[data-key]').forEach(button => {
+  const key = button.dataset.key;
+  const press = event => {
+    event.preventDefault();
+    activeKeys.add(key);
+    button.classList.add('pressed');
+    button.setPointerCapture?.(event.pointerId);
+  };
+  const release = event => {
+    event.preventDefault();
+    activeKeys.delete(key);
+    button.classList.remove('pressed');
+  };
+  button.addEventListener('pointerdown', press);
+  button.addEventListener('pointerup', release);
+  button.addEventListener('pointercancel', release);
+  button.addEventListener('lostpointercapture', release);
+});
+
+function createPlayerBox() {
+  const quaternion = player.localQuaternion;
+  const axes = [
+    new THREE.Vector3(1, 0, 0).applyQuaternion(quaternion),
+    new THREE.Vector3(0, 1, 0).applyQuaternion(quaternion),
+    new THREE.Vector3(0, 0, 1).applyQuaternion(quaternion)
+  ];
+  return {
+    center: { x: player.x, y: player.y, z: player.z },
+    halfSize: ENVELOPE_HALF_SIZE,
+    axes: axes.map(axis => ({ x: axis.x, y: axis.y, z: axis.z }))
+  };
+}
+
+function createObstacleBox(object) {
+  const cos = Math.cos(object.angle || 0);
+  const sin = Math.sin(object.angle || 0);
+  return {
+    center: { x: object.x, y: object.y, z: object.z },
+    halfSize: { x: object.w / 2, y: object.h / 2, z: object.d / 2 },
+    axes: [
+      { x: cos, y: sin, z: 0 },
+      { x: -sin, y: cos, z: 0 },
+      { x: 0, y: 0, z: 1 }
+    ]
+  };
+}
+
+function update(dt) {
+  elapsed += dt;
+  const difficulty = 1 + elapsed / 55;
+  const travel = FORWARD_SPEED + Math.min(7, elapsed * 0.055);
+  stepFlight(player.flight, readFlightInput(), dt);
+  player.localQuaternion.setFromEuler(new THREE.Euler(
+    player.flight.pitch, player.flight.yaw, player.flight.roll, 'YXZ'
+  ));
+
+  const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(player.localQuaternion).normalize();
+  player.x += forward.x * travel * dt;
+  player.y += forward.y * travel * dt;
+  player.z += Math.max(0.55, -forward.z) * travel * dt;
+  score += dt * (12 + Math.floor(elapsed / 22) * 2);
+
+  spawn -= dt;
+  if (spawn <= 0) {
+    makePacket(player.z + rand(112, 164));
+    spawn = Math.max(0.36, rand(1.05, 1.65) / Math.min(2.1, difficulty));
+  }
+  coreSpawn -= dt;
+  if (coreSpawn <= 0) {
+    makeCore(player.z + rand(72, 104));
+    coreSpawn = rand(3.2, 5.2);
+  }
+
+  const playerBox = createPlayerBox();
+  wallClearance = Infinity;
+  for (let index = 0; index < WALL_NORMALS.length; index += 1) {
+    const normal = WALL_NORMALS[index];
+    const centerProjection = player.x * normal.x + player.y * normal.y;
+    const envelopeExtent = obbRadiusInDirection(playerBox, normal);
+    wallClearance = Math.min(wallClearance, WALL_SUPPORT[index] - centerProjection - envelopeExtent);
+  }
+  if (wallClearance <= 0) {
+    finish('wall', 'The envelope clipped the tunnel wall. You lost the signal at the boundary.');
+    return;
+  }
+
+  for (const object of objects) {
+    object.angle += object.angleSpeed * dt;
+    const objectFrame = frameAt(Math.min(LINK_LENGTH - 8, object.z));
+    object.group.position.copy(objectFrame.p)
+      .addScaledVector(objectFrame.right, object.x)
+      .addScaledVector(objectFrame.up, object.y);
+    object.group.quaternion.copy(tunnelRotation(objectFrame))
+      .multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), object.angle));
+    if (Math.abs(object.z - player.z) < 5.5 && obbIntersectsObb(playerBox, createObstacleBox(object))) {
+      finish('collision', 'An incoming data packet struck your envelope. The connection dropped.');
+      return;
+    }
+  }
+  for (const core of cores) {
+    core.group.rotation.x += dt * 1.15;
+    core.group.rotation.y += dt * 1.6;
+    if (!core.taken && Math.abs(core.z - player.z) < 4 && sphereIntersectsObb(
+      { x: core.x, y: core.y, z: core.z }, CORE_HIT_RADIUS, playerBox
+    )) {
+      core.taken = true;
+      score += 150;
+      core.group.visible = false;
+    }
+  }
+
+  objects = objects.filter(object => {
+    if (object.z < player.z - 14) {
+      scene.remove(object.group);
+      disposeGroup(object.group);
+      return false;
+    }
+    return true;
+  });
+  cores = cores.filter(core => {
+    if (core.taken || core.z < player.z - 12) {
+      scene.remove(core.group);
+      disposeGroup(core.group);
+      return false;
+    }
+    return true;
+  });
+
+  const frame = frameAt(player.z);
+  const worldPosition = frame.p.clone()
+    .addScaledVector(frame.right, player.x)
+    .addScaledVector(frame.up, player.y);
+  player.worldQuaternion.copy(tunnelRotation(frame)).multiply(player.localQuaternion);
+  playerCraft.position.copy(worldPosition);
+  playerCraft.quaternion.copy(player.worldQuaternion);
+
+  const forwardWorld = new THREE.Vector3(0, 0, -1).applyQuaternion(player.worldQuaternion).normalize();
+  const upWorld = new THREE.Vector3(0, 1, 0).applyQuaternion(player.worldQuaternion).normalize();
+  camera.position.copy(worldPosition)
+    .addScaledVector(forwardWorld, -7.4)
+    .addScaledVector(upWorld, 2.35);
+  camera.up.copy(upWorld);
+  camera.lookAt(worldPosition.clone().addScaledVector(forwardWorld, 2.1));
+
+  const pitchDegrees = Math.round(THREE.MathUtils.radToDeg(player.flight.pitch));
+  const yawDegrees = Math.round(THREE.MathUtils.radToDeg(player.flight.yaw));
+  const rollDegrees = Math.round(THREE.MathUtils.radToDeg(player.flight.roll));
+  $('attitude').textContent = `P ${pitchDegrees}°  H ${yawDegrees}°  R ${rollDegrees}°`;
+  $('clearance').textContent = Math.max(0, wallClearance).toFixed(2) + ' m';
+  $('clearance').classList.toggle('danger', wallClearance < 0.85);
+  $('score').textContent = String(Math.floor(score)).padStart(4, '0');
+  $('speed').textContent = (travel / FORWARD_SPEED).toFixed(1) + '×';
+
+  keyLight.position.copy(worldPosition).addScaledVector(upWorld, 2.5);
+  glowLight.position.copy(worldPosition).addScaledVector(forwardWorld, 3.5);
+  playerCraft.userData.collider.visible = hitboxDebug;
+  if (player.z >= LINK_LENGTH - 20) {
+    finish('complete', 'You navigated the full Ethernet backbone and delivered the packet.');
+  }
+}
+
+function loop(now) {
+  if (!running) return;
+  const dt = Math.min(0.04, (now - last) / 1000 || 0);
+  last = now;
+  update(dt);
+  if (running) {
+    renderer.render(scene, camera);
+    requestAnimationFrame(loop);
+  }
+}
+
+function resize() {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+}
+addEventListener('resize', resize);
+renderer.render(scene, camera);
