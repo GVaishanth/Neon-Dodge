@@ -268,7 +268,7 @@ function buildEnvelope() {
   const craft = new THREE.Group();
   const width = ENVELOPE_HALF_SIZE.x * 2;
   const height = ENVELOPE_HALF_SIZE.y * 2;
-depth = ENVELOPE_HALF_SIZE.z * 2;
+  const depth = ENVELOPE_HALF_SIZE.z * 2;
   const bodyGeometry = new THREE.ExtrudeGeometry(makeRoundedRectangle(width, height, 0.15), {
     depth, bevelEnabled: true, bevelSegments: 3, steps: 1,
     bevelSize: 0.045, bevelThickness: 0.035, curveSegments: 10
