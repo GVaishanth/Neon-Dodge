@@ -40,7 +40,7 @@ Then visit <http://localhost:8000>.
 Run tests with:
 
 ```bash
-npm test
+node --test tests/*.test.mjs
 ```
 
 ## Progress and dependencies
