@@ -6,7 +6,7 @@ export const PLAYER_POV = Object.freeze({
   maxCenterRadius: 4.45
 });
 
-export const CORE_HIT_RADIUS = 0.38;
+export const CORE_HIT_RADIUS = 0.56;
 
 export function playerAabb(player, pov = PLAYER_POV) {
   return {
@@ -24,9 +24,19 @@ export function playerAabb(player, pov = PLAYER_POV) {
 }
 
 export function packetAabb(packet) {
+  // The packet rotates around the cable axis. Use its rotated cross-section
+  // bounds so the collider always encloses the visible rectangular body.
+  const angle = packet.rotationZ || 0;
+  const cos = Math.abs(Math.cos(angle));
+  const sin = Math.abs(Math.sin(angle));
+
   return {
     center: { x: packet.x, y: packet.y, z: packet.z },
-    halfSize: { x: packet.w / 2, y: packet.h / 2, z: packet.d / 2 }
+    halfSize: {
+      x: (cos * packet.w + sin * packet.h) / 2,
+      y: (sin * packet.w + cos * packet.h) / 2,
+      z: packet.d / 2
+    }
   };
 }
 
