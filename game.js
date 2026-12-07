@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { PLAYER_POV, CORE_HIT_RADIUS, playerAabb, packetAabb, aabbIntersects, rotatedBoxIntersectsAabb, sphereIntersectsAabb, clampToRadius } from './collision.mjs';
+import { PLAYER_POV, CORE_HIT_RADIUS, playerAabb, rotatedBoxIntersectsAabb, sphereIntersectsAabb, clampToRadius } from './collision.mjs';
 const root=document.querySelector('#game'),$=id=>document.getElementById(id);
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x030611);scene.fog=new THREE.FogExp2(0x030611,.012);
 const camera=new THREE.PerspectiveCamera(76,innerWidth/innerHeight,.08,420);camera.rotation.order='YXZ';
@@ -95,9 +95,9 @@ c.taken=true;score+=150;scene.remove(c.g)
 objects=objects.filter(o=>{if(o.z<player.z-12){scene.remove(o.g);return false}return true});cores=cores.filter(c=>{if(c.taken||c.z<player.z-8){scene.remove(c.g);return false}return true});
 const f=frameAt(povBox.center.z);
 const pos=f.p.clone().addScaledVector(f.right,povBox.center.x).addScaledVector(f.up,povBox.center.y);
-camera.position.copy(pos);camera.up.copy(f.up);camera.lookAt(pos.clone().addScaledVector(f.t,12));camera.rotateZ(-Math.sin(elapsed*.4)*.035);
+camera.position.copy(pos);camera.up.copy(f.up);camera.lookAt(pos.clone().addScaledVector(f.t,12));const cameraRoll=-Math.sin(elapsed*.4)*.035;camera.rotateZ(cameraRoll);
 const povRotation=new THREE.Matrix4().makeBasis(f.right,f.up,f.t.clone().negate());
-povDebug.position.copy(pos);povDebug.quaternion.setFromRotationMatrix(povRotation);
+povDebug.position.copy(pos);povDebug.quaternion.setFromRotationMatrix(povRotation);povDebug.rotateZ(cameraRoll);
 keyLight.position.copy(pos);glow.position.copy(pos);
 $('score').textContent=String(Math.floor(score)).padStart(4,'0');$('speed').textContent=(travel/13).toFixed(1)+'×'}
 function loop(now){if(!running)return;const dt=Math.min(.04,(now-last)/1000||0);last=now;update(dt);if(running){renderer.render(scene,camera);requestAnimationFrame(loop)}}
