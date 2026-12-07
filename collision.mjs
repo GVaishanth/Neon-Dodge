@@ -6,7 +6,13 @@ export const PLAYER_POV = Object.freeze({
   maxCenterRadius: 4.45
 });
 
-export const ENVELOPE_HALF_SIZE = Object.freeze({ x: 1.2, y: 0.74, z: 0.22 });
+export const ENVELOPE_SCALE = 0.9;
+export const ENVELOPE_BASE_HALF_SIZE = Object.freeze({ x: 1.2, y: 0.74, z: 0.22 });
+export const ENVELOPE_HALF_SIZE = Object.freeze({
+  x: ENVELOPE_BASE_HALF_SIZE.x * ENVELOPE_SCALE,
+  y: ENVELOPE_BASE_HALF_SIZE.y * ENVELOPE_SCALE,
+  z: ENVELOPE_BASE_HALF_SIZE.z * ENVELOPE_SCALE
+});
 export const CORE_HIT_RADIUS = 0.56;
 
 export function playerAabb(player, pov = PLAYER_POV) {

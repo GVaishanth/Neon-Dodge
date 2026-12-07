@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   PLAYER_POV,
+  ENVELOPE_SCALE,
+  ENVELOPE_BASE_HALF_SIZE,
   ENVELOPE_HALF_SIZE,
   CORE_HIT_RADIUS,
   playerAabb,
@@ -91,13 +93,18 @@ const identityAxes = [
   { x: 0, y: 0, z: 1 }
 ];
 
-test('envelope hitbox dimensions match the visible rectangular craft', () => {
-  assert.deepEqual(ENVELOPE_HALF_SIZE, { x: 1.2, y: 0.74, z: 0.22 });
+test('envelope visual and collider dimensions are reduced by exactly 10%', () => {
+  assert.equal(ENVELOPE_SCALE, 0.9);
+  assert.deepEqual(ENVELOPE_BASE_HALF_SIZE, { x: 1.2, y: 0.74, z: 0.22 });
+  assert.deepEqual(ENVELOPE_HALF_SIZE, { x: 1.08, y: 0.666, z: 0.198 });
+  assert.ok(Math.abs(ENVELOPE_HALF_SIZE.x / ENVELOPE_BASE_HALF_SIZE.x - 0.9) < 1e-12);
+  assert.ok(Math.abs(ENVELOPE_HALF_SIZE.y / ENVELOPE_BASE_HALF_SIZE.y - 0.9) < 1e-12);
+  assert.ok(Math.abs(ENVELOPE_HALF_SIZE.z / ENVELOPE_BASE_HALF_SIZE.z - 0.9) < 1e-12);
 });
 
 test('oriented envelope collider detects contact with an obstacle', () => {
   const envelope = { center: { x: 0, y: 0, z: 0 }, halfSize: ENVELOPE_HALF_SIZE, axes: identityAxes };
-  const obstacle = { center: { x: 1.9, y: 0, z: 0 }, halfSize: { x: 0.8, y: 0.5, z: 0.3 }, axes: identityAxes };
+  const obstacle = { center: { x: 1.8, y: 0, z: 0 }, halfSize: { x: 0.8, y: 0.5, z: 0.3 }, axes: identityAxes };
   assert.equal(obbIntersectsObb(envelope, obstacle), true);
 });
 
@@ -118,12 +125,12 @@ test('rotated envelope collider uses its actual orientation against an AABB', ()
       { x: 0, y: 0, z: 1 }
     ]
   };
-  assert.equal(obbIntersectsAabb(rotated, { center: { x: 0, y: 1.4, z: 0 }, halfSize: { x: 0.3, y: 0.3, z: 0.3 } }), true);
+  assert.equal(obbIntersectsAabb(rotated, { center: { x: 0, y: 1.3, z: 0 }, halfSize: { x: 0.3, y: 0.3, z: 0.3 } }), true);
 });
 
 test('core sphere collects against the oriented envelope box', () => {
   const envelope = { center: { x: 0, y: 0, z: 0 }, halfSize: ENVELOPE_HALF_SIZE, axes: identityAxes };
-  assert.equal(sphereIntersectsObb({ x: 1.6, y: 0, z: 0 }, 0.45, envelope), true);
+  assert.equal(sphereIntersectsObb({ x: 1.5, y: 0, z: 0 }, 0.45, envelope), true);
   assert.equal(sphereIntersectsObb({ x: 2.0, y: 0, z: 0 }, 0.45, envelope), false);
 });
 

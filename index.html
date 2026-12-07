@@ -24,6 +24,11 @@
 .start{pointer-events:auto;width:100%;padding:15px;border:0;border-radius:12px;background:linear-gradient(100deg,#59f6ff,#a4ffe3);color:#04101a;font-size:12px;font-weight:950;letter-spacing:.2em;box-shadow:0 7px 28px #5cf6ff33}.sub{font-size:9px;color:#7890ad;margin-top:12px;letter-spacing:.1em}
 .touch-controls{position:fixed;left:14px;bottom:74px;display:none;gap:7px;z-index:3;pointer-events:auto}.key-row{display:flex;gap:7px}.touch-controls button{width:43px;height:42px;border:1px solid #70dce788;border-radius:11px;background:#08172bd9;color:#d9fbff;font-size:13px;font-weight:900;backdrop-filter:blur(8px);touch-action:none}.touch-controls button.pressed{background:#15516a;border-color:#9dffff;box-shadow:0 0 18px #50eaff66;color:white}
 .debug-toggle{position:fixed;right:clamp(12px,2.5vw,25px);bottom:clamp(12px,2.5vw,25px);z-index:5;pointer-events:auto;padding:9px 12px;border:1px solid #75ffad77;border-radius:9px;background:#07172bd9;color:#aaffcb;font-size:9px;font-weight:850;letter-spacing:.13em;backdrop-filter:blur(8px)}.debug-toggle[aria-pressed="true"]{background:#173a2c;color:#caffdc;border-color:#75ffad}
+.view-switch{position:fixed;right:clamp(12px,2.5vw,25px);bottom:58px;z-index:5;display:flex;gap:4px;padding:4px;border:1px solid #47718b99;border-radius:11px;background:#061528e8;backdrop-filter:blur(9px);pointer-events:auto}
+.view-switch button{border:1px solid transparent;border-radius:7px;padding:8px 10px;background:transparent;color:#9ab6d0;font-size:8px;font-weight:900;letter-spacing:.1em;cursor:pointer}
+.view-switch button[aria-pressed="true"]{color:#04101a;background:linear-gradient(100deg,#59f6ff,#a4ffe3);box-shadow:0 0 15px #5cf6ff33}
+.debug-toggle:disabled{opacity:.92;cursor:default}
+@media(max-width:520px){.view-switch{bottom:56px;right:10px}.view-switch button{font-size:7px;padding:8px 7px}}
 @media(pointer:coarse){.touch-controls{display:flex;flex-direction:column}.tip{display:none}.bottom{justify-content:flex-end}.telemetry{margin-left:auto}.readout{min-width:65px;padding:7px 8px}}
 @media(max-width:520px){.top{align-items:flex-start}.brand{font-size:9px;letter-spacing:.16em}.readouts{gap:5px}.readout{min-width:57px}.readout small{font-size:7px}.readout b{font-size:15px}.telemetry{font-size:8px;padding:7px 8px}.touch-controls{left:10px;bottom:64px}.touch-controls button{width:39px;height:38px}.debug-toggle{bottom:12px}}
 @media(max-height:600px){.panel{padding:17px}.desc{margin-bottom:10px}.control-grid{margin-bottom:12px}.touch-controls{bottom:53px}}
@@ -41,7 +46,7 @@
   </div>
  </div>
  <div class="bottom">
-  <div class="tip">W / S PITCH · A / D HEADING · Q / E ROLL<br>FLY THROUGH THE OPENINGS · KEEP THE ENVELOPE OFF THE WALLS</div>
+  <div class="tip">W / S PITCH · A / D HEADING · Q / E ROLL · V VIEW<br>FLY THROUGH THE OPENINGS · KEEP THE ENVELOPE OFF THE WALLS</div>
   <div class="telemetry"><span id="attitude">P 0° &nbsp; H 0° &nbsp; R 0°</span><span id="clearance">3.84 m</span></div>
   <div id="localSave">BEST SAVED ON THIS DEVICE</div>
  </div>
@@ -49,6 +54,10 @@
 <div class="touch-controls" aria-label="Flight controls">
  <div class="key-row"><button data-key="q" aria-label="Roll clockwise">Q</button><button data-key="w" aria-label="Pitch forward">W</button><button data-key="e" aria-label="Roll anticlockwise">E</button></div>
  <div class="key-row"><button data-key="a" aria-label="Steer left">A</button><button data-key="s" aria-label="Pitch backward">S</button><button data-key="d" aria-label="Steer right">D</button></div>
+</div>
+<div class="view-switch" role="group" aria-label="Camera view">
+ <button type="button" data-view="third" aria-pressed="true">THIRD PERSON</button>
+ <button type="button" data-view="first" aria-pressed="false">FIRST PERSON</button>
 </div>
 <button class="debug-toggle" id="debugToggle" type="button" aria-pressed="false">HITBOXES: OFF</button>
 <div class="overlay" id="overlay">
@@ -62,7 +71,7 @@
    <div><b>Q / E</b>ROLL<br>CLOCKWISE / ANTI</div>
    <div><b>INERTIA</b>SMOOTH<br>FLIGHT RESPONSE</div>
    <div><b>WALLS</b>REAL<br>COLLISION BOUNDARY</div>
-   <div><b>H</b>TOGGLE<br>HITBOX DEBUG</div>
+   <div><b>V</b>SWITCH<br>CAMERA VIEW</div>
   </div>
   <button class="start" id="start">ENTER THE CABLE</button>
   <div class="sub">THE LINK IS LOCAL. PERSONAL BESTS STAY ON THIS DEVICE.</div>
