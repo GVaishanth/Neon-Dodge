@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { PLAYER_POV, CORE_HIT_RADIUS, playerAabb, packetAabb, aabbIntersects, sphereIntersectsAabb, clampToRadius } from './collision.mjs';
+import { PLAYER_POV, CORE_HIT_RADIUS, playerAabb, packetAabb, aabbIntersects, rotatedBoxIntersectsAabb, sphereIntersectsAabb, clampToRadius } from './collision.mjs';
 const root=document.querySelector('#game'),$=id=>document.getElementById(id);
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x030611);scene.fog=new THREE.FogExp2(0x030611,.012);
 const camera=new THREE.PerspectiveCamera(76,innerWidth/innerHeight,.08,420);camera.rotation.order='YXZ';
@@ -84,7 +84,7 @@ coreSpawn-=dt;if(coreSpawn<=0){makeCore(player.z+rand(65,100));coreSpawn=rand(3,
 const povBox=playerAabb(player);
 for(const o of objects){
 o.g.rotation.z+=dt*(o.fast?1.1:.3);
-if(aabbIntersects(povBox,packetAabb({...o,rotationZ:o.g.rotation.z}))){finish();return}
+if(rotatedBoxIntersectsAabb(povBox,{...o,rotationZ:o.g.rotation.z})){finish();return}
 }
 for(const c of cores){
 c.g.rotation.x+=dt*1.2;c.g.rotation.y+=dt*1.7;
