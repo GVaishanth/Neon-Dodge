@@ -1,10 +1,14 @@
-# NEON DODGE // PACKET RUN
+# NEON DODGE // PACKET FLIGHT
 
-A standalone browser game: race through a twisting fibre-optic ethernet cable, dodge incoming data packets, and collect glowing data cores.
+A standalone Three.js browser game about piloting a living data envelope through a twisting fibre-optic Ethernet tunnel. The envelope is the vehicle: the player steers its heading, pitches its nose, and rolls the whole packet while avoiding incoming traffic, keeping clear of the tunnel walls, and collecting data cores.
+
+## Play online
+
+GitHub Pages deployment: <https://gvaishanth.github.io/Neon-Dodge/>
 
 ## Run locally
 
-Open `index.html` in a modern browser. For best results, use a small local web server instead of `file://`:
+Open the repository through a small local web server rather than `file://`:
 
 ```bash
 python -m http.server 8000
@@ -12,30 +16,26 @@ python -m http.server 8000
 
 Then visit <http://localhost:8000>.
 
-## Publish with GitHub Pages
+## Flight controls
 
-1. Create a GitHub repository, for example `neon-dodge`.
-2. Upload `index.html`, `game.js`, and this `README.md` to the repository root.
-3. In the repository, open **Settings → Pages**.
-4. Under **Build and deployment**, set the source to **GitHub Actions**.
-5. The workflow in `.github/workflows/deploy.yml` publishes the repository root automatically on every push to `main`.
-6. The published URL is `https://GVaishanth.github.io/Neon-Dodge/`.
+| Input | Action |
+|---|---|
+| **W / S** | Pitch the envelope forward / backward |
+| **A / D** | Steer the heading left / right |
+| **Q / E** | Roll clockwise / anticlockwise |
+| **Arrow keys** | Pitch and heading aliases |
+| **H** or **HITBOXES** | Toggle collider outlines |
 
-## Controls
+Flight controls use acceleration, inertia, damping, and angular limits. The envelope continues moving through the tunnel while its orientation changes the direction of travel. On touchscreens, use the six on-screen flight keys.
 
-- **A / D** or **Left / Right**: move sideways.
-- **W / S** or **Up / Down**: move vertically.
-- On touchscreens, use the on-screen directional buttons.
-- **H** or the **HITBOXES** button: toggle collision-volume debug outlines.
+## Environment and collision
 
-## Collision geometry
-
-- Packets use box hitboxes with their actual width, height, and depth.
-- Data cores use a sphere hitbox enclosing the visible core and halo.
-- The player uses a camera-centred POV box in the cable's path-local coordinate frame.
-- Movement is clamped so the POV box remains within the cable interior.
-- Press **H** or tap **HITBOXES** to inspect the player box, packet boxes, and core spheres.
-- The collision math is isolated in `collision.mjs` and covered by Node's built-in test runner.
+- The tunnel uses a dark structural shell, modular curved wall panels, visible panel seams, structural ribs, embedded neon circuit traces, and wall lamps.
+- Tunnel walls are real boundaries. The game checks the oriented envelope's projected extent against the inner tunnel radius.
+- The envelope has a 3D oriented-box collider. Incoming packets use oriented-box collision checks against it.
+- Collectible signal cores use sphere-vs-oriented-box collision checks.
+- Press **H** or tap **HITBOXES** to inspect the envelope, obstacle, and core collision volumes.
+- Collision and flight-control math are isolated in `collision.mjs` and `flight.mjs` and covered by Node's built-in test runner.
 
 Run tests with:
 
@@ -43,8 +43,12 @@ Run tests with:
 node --test tests/*.test.mjs
 ```
 
+## Publish with GitHub Pages
+
+The repository's `.github/workflows/deploy.yml` publishes the root directory to GitHub Pages on each push to `main`. In repository settings, the Pages source must be set to **GitHub Actions**.
+
 ## Progress and dependencies
 
 - Personal best is stored locally in the browser using `localStorage` (`nd-best`). It does not sync between devices.
-- Three.js is loaded from jsDelivr through an import map, so an internet connection is needed when opening the game.
+- Three.js 0.160.0 is loaded from jsDelivr through an import map, so an internet connection is needed when opening the game.
 - No KUMODeck SDK, keys, cloud saves, or KUMODeck files are included.
