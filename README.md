@@ -17,15 +17,31 @@ Then visit <http://localhost:8000>.
 1. Create a GitHub repository, for example `neon-dodge`.
 2. Upload `index.html`, `game.js`, and this `README.md` to the repository root.
 3. In the repository, open **Settings → Pages**.
-4. Under **Build and deployment**, choose **Deploy from a branch**.
-5. Choose `main` and `/(root)`, then save.
-6. Wait for GitHub Pages to publish the site. The URL will be `https://YOUR-USERNAME.github.io/neon-dodge/`.
+4. Under **Build and deployment**, set the source to **GitHub Actions**.
+5. The workflow in `.github/workflows/deploy.yml` publishes the repository root automatically on every push to `main`.
+6. The published URL is `https://GVaishanth.github.io/Neon-Dodge/`.
 
 ## Controls
 
 - **A / D** or **Left / Right**: move sideways.
 - **W / S** or **Up / Down**: move vertically.
 - On touchscreens, use the on-screen directional buttons.
+- **H** or the **HITBOXES** button: toggle collision-volume debug outlines.
+
+## Collision geometry
+
+- Packets use box hitboxes with their actual width, height, and depth.
+- Data cores use a sphere hitbox enclosing the visible core and halo.
+- The player uses a camera-centred POV box in the cable's path-local coordinate frame.
+- Movement is clamped so the POV box remains within the cable interior.
+- Press **H** or tap **HITBOXES** to inspect the player box, packet boxes, and core spheres.
+- The collision math is isolated in `collision.mjs` and covered by Node's built-in test runner.
+
+Run tests with:
+
+```bash
+npm test
+```
 
 ## Progress and dependencies
 
