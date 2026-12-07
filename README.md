@@ -27,7 +27,7 @@ Then visit <http://localhost:8000>.
 | **V** | Switch between first-person and third-person camera views |
 | **H** or **HITBOXES** | Toggle collider outlines in third-person |
 
-The envelope body and its collision volume are reduced by 10%. First-person view places the camera inside the packet and forces hitbox outlines on; the hitbox toggle is locked in that mode. Returning to third-person restores the previous hitbox setting. Use the on-screen camera switch or press V to change views. Flight controls use acceleration, inertia, damping, and angular limits. The envelope continues moving through the tunnel while its orientation changes the direction of travel. On touchscreens, use the six on-screen flight keys.
+The envelope body and its collision volume are reduced by 10%. First-person view places the camera inside the packet and forces hitbox outlines on; the hitbox toggle is locked in that mode. Returning to third-person restores the previous hitbox setting. Use the large camera switch below the title or press V to change views. The HUD reports the active camera mode. Flight controls use acceleration, inertia, damping, and angular limits. The envelope continues moving through the tunnel while its orientation changes the direction of travel. On touchscreens, use the six on-screen flight keys.
 
 ## Environment and collision
 
