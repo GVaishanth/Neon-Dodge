@@ -48,6 +48,34 @@ export function aabbIntersects(a, b) {
   );
 }
 
+export function rotatedBoxIntersectsAabb(aabb, box) {
+  // Exact 2D OBB-vs-AABB SAT in the tunnel cross-section, plus an
+  // independent depth interval test. The packet rotates around local Z.
+  const angle = box.rotationZ || 0;
+  const cos = Math.cos(angle);
+  const sin = Math.sin(angle);
+  const dx = box.x - aabb.center.x;
+  const dy = box.y - aabb.center.y;
+  const packetHalfWidth = box.w / 2;
+  const packetHalfHeight = box.h / 2;
+
+  const packetExtentX = Math.abs(cos) * packetHalfWidth + Math.abs(sin) * packetHalfHeight;
+  const packetExtentY = Math.abs(sin) * packetHalfWidth + Math.abs(cos) * packetHalfHeight;
+
+  if (Math.abs(dx) > aabb.halfSize.x + packetExtentX) return false;
+  if (Math.abs(dy) > aabb.halfSize.y + packetExtentY) return false;
+
+  const alongPacketX = Math.abs(dx * cos + dy * sin);
+  const alongPacketY = Math.abs(-dx * sin + dy * cos);
+  const playerExtentOnPacketX = aabb.halfSize.x * Math.abs(cos) + aabb.halfSize.y * Math.abs(sin);
+  const playerExtentOnPacketY = aabb.halfSize.x * Math.abs(sin) + aabb.halfSize.y * Math.abs(cos);
+
+  if (alongPacketX > packetHalfWidth + playerExtentOnPacketX) return false;
+  if (alongPacketY > packetHalfHeight + playerExtentOnPacketY) return false;
+
+  return Math.abs(box.z - aabb.center.z) <= aabb.halfSize.z + box.d / 2;
+}
+
 export function sphereIntersectsAabb(sphere, radius, box) {
   let distanceSquared = 0;
 
