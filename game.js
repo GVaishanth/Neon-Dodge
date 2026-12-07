@@ -7,6 +7,7 @@ import {
   obbRadiusInDirection
 } from './collision.mjs';
 import { createFlightState, stepFlight } from './flight.mjs';
+import { rand } from './game-utils.mjs';
 
 const root = document.querySelector('#game');
 const $ = id => document.getElementById(id);
