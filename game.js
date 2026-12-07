@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import {
+  ENVELOPE_BASE_HALF_SIZE,
   ENVELOPE_HALF_SIZE,
+  ENVELOPE_SCALE,
   CORE_HIT_RADIUS,
   obbIntersectsObb,
   sphereIntersectsObb,
@@ -267,9 +269,9 @@ function addLine(group, points, color, opacity = 1, width = 1) {
 // The player's envelope is a complete 3D craft, not an avatar moving through lanes.
 function buildEnvelope() {
   const craft = new THREE.Group();
-  const width = ENVELOPE_HALF_SIZE.x * 2;
-  const height = ENVELOPE_HALF_SIZE.y * 2;
-  const depth = ENVELOPE_HALF_SIZE.z * 2;
+  const width = ENVELOPE_BASE_HALF_SIZE.x * 2;
+  const height = ENVELOPE_BASE_HALF_SIZE.y * 2;
+  const depth = ENVELOPE_BASE_HALF_SIZE.z * 2;
   const bodyGeometry = new THREE.ExtrudeGeometry(makeRoundedRectangle(width, height, 0.15), {
     depth, bevelEnabled: true, bevelSegments: 3, steps: 1,
     bevelSize: 0.045, bevelThickness: 0.035, curveSegments: 10
@@ -362,6 +364,7 @@ function buildEnvelope() {
   collider.renderOrder = 30;
   craft.add(collider);
   craft.userData.collider = collider;
+  craft.scale.setScalar(ENVELOPE_SCALE);
 
   const light = new THREE.PointLight(0x35eaff, 13, 24);
   light.position.set(0, 0, 0.65);
@@ -394,6 +397,8 @@ let elapsed = 0;
 let spawn = 0;
 let coreSpawn = 0;
 let hitboxDebug = false;
+let hitboxBeforeFirstPerson = false;
+let viewMode = 'third';
 let wallClearance = 99;
 const activeKeys = new Set();
 
@@ -514,13 +519,38 @@ function clearObjects() {
 }
 
 function setHitboxDebug(enabled = !hitboxDebug) {
-  hitboxDebug = enabled;
-  playerCraft.userData.collider.visible = enabled;
-  for (const object of objects) object.collider.visible = enabled;
-  for (const core of cores) core.collider.visible = enabled && !core.taken;
+  // First-person is deliberately collision-transparent: its envelope outline is always visible.
+  hitboxDebug = viewMode === 'first' ? true : enabled;
+  playerCraft.userData.collider.visible = hitboxDebug;
+  for (const object of objects) object.collider.visible = hitboxDebug;
+  for (const core of cores) core.collider.visible = hitboxDebug && !core.taken;
   const button = $('debugToggle');
-  button.textContent = 'HITBOXES: ' + (enabled ? 'ON' : 'OFF');
-  button.setAttribute('aria-pressed', String(enabled));
+  button.textContent = viewMode === 'first' ? 'HITBOXES: ON · AUTO' : 'HITBOXES: ' + (hitboxDebug ? 'ON' : 'OFF');
+  button.setAttribute('aria-pressed', String(hitboxDebug));
+  button.disabled = viewMode === 'first';
+  button.title = viewMode === 'first' ? 'Hitboxes stay on in first-person view' : 'Toggle collision outlines';
+}
+
+function setViewMode(mode) {
+  if (mode !== 'first' && mode !== 'third') return;
+  if (mode === viewMode) return;
+
+  if (mode === 'first') {
+    hitboxBeforeFirstPerson = hitboxDebug;
+    viewMode = 'first';
+    camera.fov = 82;
+    setHitboxDebug(true);
+  } else {
+    viewMode = 'third';
+    camera.fov = 70;
+    setHitboxDebug(hitboxBeforeFirstPerson);
+  }
+
+  camera.updateProjectionMatrix();
+  document.querySelectorAll('[data-view]').forEach(button => {
+    const active = button.dataset.view === viewMode;
+    button.setAttribute('aria-pressed', String(active));
+  });
 }
 
 function resetFlight() {
@@ -578,6 +608,11 @@ addEventListener('keydown', event => {
     setHitboxDebug();
     return;
   }
+  if (key === 'v') {
+    event.preventDefault();
+    setViewMode(viewMode === 'third' ? 'first' : 'third');
+    return;
+  }
   if (!controlledKeys.has(key)) return;
   event.preventDefault();
   if (key.startsWith('arrow')) {
@@ -594,6 +629,9 @@ addEventListener('keyup', event => {
 });
 addEventListener('blur', () => activeKeys.clear());
 $('debugToggle').addEventListener('click', () => setHitboxDebug());
+document.querySelectorAll('[data-view]').forEach(button => {
+  button.addEventListener('click', () => setViewMode(button.dataset.view));
+});
 
 document.querySelectorAll('[data-key]').forEach(button => {
   const key = button.dataset.key;
@@ -733,11 +771,19 @@ function update(dt) {
 
   const forwardWorld = new THREE.Vector3(0, 0, -1).applyQuaternion(player.worldQuaternion).normalize();
   const upWorld = new THREE.Vector3(0, 1, 0).applyQuaternion(player.worldQuaternion).normalize();
-  camera.position.copy(worldPosition)
-    .addScaledVector(forwardWorld, -7.4)
-    .addScaledVector(upWorld, 2.35);
-  camera.up.copy(upWorld);
-  camera.lookAt(worldPosition.clone().addScaledVector(forwardWorld, 2.1));
+  if (viewMode === 'first') {
+    // Sit just inside the rear half of the envelope, looking through its direction of travel.
+    camera.position.copy(worldPosition)
+      .addScaledVector(forwardWorld, -0.105);
+    camera.up.copy(upWorld);
+    camera.lookAt(worldPosition.clone().addScaledVector(forwardWorld, 16));
+  } else {
+    camera.position.copy(worldPosition)
+      .addScaledVector(forwardWorld, -7.4)
+      .addScaledVector(upWorld, 2.35);
+    camera.up.copy(upWorld);
+    camera.lookAt(worldPosition.clone().addScaledVector(forwardWorld, 2.1));
+  }
 
   const pitchDegrees = Math.round(THREE.MathUtils.radToDeg(player.flight.pitch));
   const yawDegrees = Math.round(THREE.MathUtils.radToDeg(player.flight.yaw));
