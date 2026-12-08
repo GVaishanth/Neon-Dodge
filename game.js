@@ -16,7 +16,9 @@ import {
   applyDamage,
   awardComboReward,
   measureNearMiss,
-  NEAR_MISS_CLEARANCE
+  NEAR_MISS_CLEARANCE,
+  WALL_SCRAPE_CLEARANCE,
+  tickWallScrape
 } from './gameplay.mjs';
 
 const root = document.querySelector('#game');
@@ -648,6 +650,13 @@ function updateGameplayHud() {
   $('integrityBar').style.width = integrity + '%';
   $('integrityReadout').classList.toggle('danger', integrity <= 35);
   $('integrityReadout').classList.toggle('critical', integrity <= 15);
+  const scrapePercent = Math.round(gameplayState.wallScrapePercent);
+  $('scrape').textContent = scrapePercent + '%';
+  $('scrapeBar').style.width = scrapePercent + '%';
+  $('scrapeBar').setAttribute('aria-valuenow', String(scrapePercent));
+  $('scrapeReadout').classList.toggle('active', scrapePercent > 0);
+  $('scrapeReadout').classList.toggle('warning', scrapePercent >= 35);
+  $('scrapeReadout').classList.toggle('critical', scrapePercent >= 75);
   $('combo').textContent = '×' + gameplayState.multiplier.toFixed(gameplayState.multiplier % 1 ? 1 : 0);
   $('comboCount').textContent = gameplayState.combo + ' CHAIN';
   $('comboReadout').classList.toggle('active', gameplayState.combo > 0);
@@ -852,12 +861,17 @@ function update(dt) {
     player.y -= contactNormal.y * (penetration + 0.08);
     wallClearance = 0.08;
     playerBox = createPlayerBox();
-    const impact = applyDamage(gameplayState, 24);
-    if (impact.applied > 0) announceEvent(`WALL SCRAPE · −${impact.applied}%`, 'danger');
-    if (impact.destroyed) {
-      finish('destroyed', 'Repeated wall impacts depleted the envelope integrity.');
-      return;
-    }
+  }
+
+  const scrape = tickWallScrape(
+    gameplayState,
+    dt,
+    wallClearance <= WALL_SCRAPE_CLEARANCE
+  );
+  if (scrape.started) announceEvent('WALL SCRAPING · CLEAR THE WALL', 'danger', 1.8);
+  if (scrape.destroyed) {
+    finish('destroyed', 'Sustained wall scraping depleted the envelope integrity.');
+    return;
   }
 
   for (const object of objects) {
