@@ -19,7 +19,7 @@ export function createGameplayState() {
 /** Advance cooldowns and expire a combo when the player stops chaining events. */
 export function tickGameplayState(state, deltaTime) {
   if (!Number.isFinite(deltaTime) || deltaTime <= 0) return state;
-  const dt = Math.min(deltaTime, 0.25);
+  const dt = deltaTime;
   state.damageCooldown = Math.max(0, state.damageCooldown - dt);
   if (state.comboRemaining > 0) {
     state.comboRemaining = Math.max(0, state.comboRemaining - dt);

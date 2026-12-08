@@ -886,7 +886,7 @@ function update(dt) {
       continue;
     }
 
-    if (!object.nearMissChecked && relativeZ <= 3) {
+    if (!object.nearMissChecked && relativeZ <= 0) {
       object.nearMissChecked = true;
       if (relativeZ >= -4) {
         const cos = Math.abs(Math.cos(object.angle));

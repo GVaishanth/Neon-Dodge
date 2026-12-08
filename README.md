@@ -25,9 +25,19 @@ Then visit <http://localhost:8000>.
 | **Q / E** | Roll clockwise / anticlockwise |
 | **Arrow keys** | Pitch and heading aliases |
 | **V** | Switch between first-person and third-person camera views |
+| **P / Escape** | Pause or resume the current run |
 | **H** or **HITBOXES** | Toggle collider outlines in third-person |
 
 The envelope body and its collision volume are reduced by 10%. First-person view places the camera inside the packet and forces hitbox outlines on; the hitbox toggle is locked in that mode. Returning to third-person restores the previous hitbox setting. Use the large camera switch below the title or press V to change views. The HUD reports the active camera mode. Flight controls use acceleration, inertia, damping, and angular limits. The envelope continues moving through the tunnel while its orientation changes the direction of travel. On touchscreens, use the six on-screen flight keys.
+
+## Gameplay systems
+
+- Envelope integrity begins at 100%. Wall scrapes and incoming packet impacts reduce integrity instead of ending the run on the first hit.
+- Wall contact applies a small inward correction; damage has a short cooldown so one scrape cannot drain the envelope in consecutive frames.
+- A run ends when integrity reaches zero. The pause overlay can resume the same run or restart it.
+- Close, clean passes by incoming packets award near-miss points. Collecting a data core also advances the combo.
+- Combo rewards increase in steps up to a 5× multiplier. The chain expires after 3.2 seconds without a successful event and resets when damage is taken.
+- The HUD shows integrity, combo multiplier, and a directional warning for the nearest incoming packet.
 
 ## Environment and collision
 
