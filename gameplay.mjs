@@ -3,6 +3,11 @@ export const DAMAGE_COOLDOWN = 1.15;
 export const COMBO_WINDOW = 3.2;
 export const NEAR_MISS_CLEARANCE = 1.35;
 export const MAX_COMBO_MULTIPLIER = 5;
+export const WALL_SCRAPE_BUILD_RATE = 36;
+export const WALL_SCRAPE_DECAY_RATE = 54;
+export const WALL_SCRAPE_CLEARANCE = 0.2;
+export const WALL_SCRAPE_BASE_DAMAGE_PER_SECOND = 2;
+export const WALL_SCRAPE_MAX_DAMAGE_PER_SECOND = 8;
 
 export function createGameplayState() {
   return {
@@ -12,7 +17,9 @@ export function createGameplayState() {
     multiplier: 1,
     comboRemaining: 0,
     nearMisses: 0,
-    damageEvents: 0
+    damageEvents: 0,
+    wallScrapePercent: 0,
+    wallScraping: false
   };
 }
 
@@ -65,6 +72,58 @@ export function applyDamage(state, amount, cooldown = DAMAGE_COOLDOWN) {
     integrity: state.integrity,
     destroyed: state.integrity <= 0,
     ignored: false
+  };
+}
+
+
+/**
+ * Advance wall-scrape severity and apply continuous integrity loss while contact
+ * persists. The scrape meter cools down after the envelope clears the wall.
+ */
+export function tickWallScrape(state, deltaTime, isContact) {
+  if (!Number.isFinite(deltaTime) || deltaTime <= 0) {
+    return {
+      scraping: state.wallScraping,
+      started: false,
+      ended: false,
+      scrapePercent: state.wallScrapePercent,
+      damage: 0,
+      integrity: state.integrity,
+      destroyed: state.integrity <= 0
+    };
+  }
+
+  const wasScraping = state.wallScraping;
+  const previousPercent = state.wallScrapePercent;
+  const contact = Boolean(isContact);
+
+  state.wallScrapePercent = contact
+    ? Math.min(100, previousPercent + WALL_SCRAPE_BUILD_RATE * deltaTime)
+    : Math.max(0, previousPercent - WALL_SCRAPE_DECAY_RATE * deltaTime);
+  state.wallScraping = contact;
+
+  let damage = 0;
+  if (contact && state.integrity > 0) {
+    const averageSeverity = (previousPercent + state.wallScrapePercent) / 200;
+    const damageRate = WALL_SCRAPE_BASE_DAMAGE_PER_SECOND +
+      (WALL_SCRAPE_MAX_DAMAGE_PER_SECOND - WALL_SCRAPE_BASE_DAMAGE_PER_SECOND) * averageSeverity;
+    damage = Math.min(state.integrity, damageRate * deltaTime);
+    state.integrity = Math.max(0, state.integrity - damage);
+
+    if (!wasScraping) state.damageEvents += 1;
+    state.combo = 0;
+    state.multiplier = 1;
+    state.comboRemaining = 0;
+  }
+
+  return {
+    scraping: contact,
+    started: contact && !wasScraping,
+    ended: !contact && wasScraping,
+    scrapePercent: state.wallScrapePercent,
+    damage,
+    integrity: state.integrity,
+    destroyed: state.integrity <= 0
   };
 }
 
