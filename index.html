@@ -13,7 +13,7 @@
 #game{position:fixed;inset:0}canvas{display:block;width:100%;height:100%}
 .hud{position:fixed;inset:0;pointer-events:none;padding:clamp(11px,2.3vw,24px);display:flex;flex-direction:column;justify-content:space-between}
 .top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}.brand{font-size:11px;letter-spacing:.23em;font-weight:950;color:var(--cyan);text-shadow:0 0 18px #5cf6ff99;padding-top:9px;white-space:nowrap}
-.brand span{color:#879bb7}.readouts{display:flex;gap:7px}.readout{min-width:75px;padding:8px 10px;background:var(--panel);border:1px solid #4a6d8b66;border-radius:10px;backdrop-filter:blur(10px)}.readout small{display:block;font-size:8px;letter-spacing:.14em;color:#8aa7c8}.readout b{font-size:18px;font-variant-numeric:tabular-nums}
+.brand span{color:#879bb7}.readouts{display:flex;gap:7px;flex-wrap:wrap;justify-content:flex-end;align-items:stretch}.readout{min-width:75px;padding:8px 10px;background:var(--panel);border:1px solid #4a6d8b66;border-radius:10px;backdrop-filter:blur(10px)}.readout small{display:block;font-size:8px;letter-spacing:.14em;color:#8aa7c8}.readout b{font-size:18px;font-variant-numeric:tabular-nums}
 #score{color:var(--cyan)}#best{color:var(--gold)}#speed{color:#f7a8ee}
 .bottom{display:flex;align-items:end;justify-content:space-between;gap:12px}.tip{font-size:10px;line-height:1.7;letter-spacing:.08em;color:#a2bddb;text-shadow:0 2px 8px #000}.telemetry{font-size:9px;letter-spacing:.13em;color:#b9d5e9;background:#06162bbd;border:1px solid #4a789466;padding:8px 11px;border-radius:9px;backdrop-filter:blur(8px);font-variant-numeric:tabular-nums}.telemetry span{margin-left:12px;color:#83f5ff}.telemetry span.danger{color:#ff6b9d;text-shadow:0 0 12px #ff397788}
 #localSave{font-size:9px;color:#7b91ad;letter-spacing:.1em;margin-left:auto}
@@ -29,9 +29,28 @@
 .view-switch button[aria-pressed="true"]{color:#04101a;background:linear-gradient(100deg,#59f6ff,#a4ffe3);box-shadow:0 0 15px #5cf6ff55}
 #cameraMode{color:#83f5ff;font-weight:900}
 .debug-toggle:disabled{opacity:.92;cursor:default}
+.readout.integrity-readout{min-width:112px}
+.integrity-readout.danger{border-color:#ff9a5eaa;background:#26182bd9}
+.integrity-readout.critical{border-color:#ff4b7daa;box-shadow:0 0 18px #ff3d7a33}
+.integrity-track{height:5px;margin-top:6px;border-radius:9px;overflow:hidden;background:#284156}
+.integrity-track i{display:block;width:100%;height:100%;border-radius:9px;background:linear-gradient(90deg,#4dffbd,#5cf6ff);transition:width .18s ease,background .18s ease}
+.integrity-readout.danger .integrity-track i{background:linear-gradient(90deg,#ffb45e,#ff557d)}
+.combo-readout{min-width:73px;opacity:.5;transition:opacity .18s ease,border-color .18s ease}
+.combo-readout.active{opacity:1;border-color:#5cf6ff99;box-shadow:0 0 18px #5cf6ff22}
+.combo-readout b{color:#9ffff0}
+.pause-toggle{pointer-events:auto;align-self:stretch;padding:8px 11px;border:1px solid #6da2c277;border-radius:10px;background:#08172be8;color:#d8f6ff;font-size:9px;font-weight:900;letter-spacing:.12em;cursor:pointer}
+.pause-toggle:disabled{opacity:.35;cursor:default}
+.traffic-warning{position:fixed;top:clamp(102px,14vh,136px);left:50%;transform:translateX(-50%);z-index:2;padding:8px 14px;border:1px solid #6cbedb99;border-radius:999px;background:#061a2be8;color:#adf8ff;font-size:10px;font-weight:950;letter-spacing:.13em;white-space:nowrap;text-shadow:0 0 12px #39eaff55;pointer-events:none}
+.traffic-warning.urgent{border-color:#ff6685;background:#2c1023ed;color:#ffd4df;text-shadow:0 0 14px #ff477c99}
+.event-toast{position:fixed;top:40%;left:50%;transform:translate(-50%,-50%) scale(.94);z-index:3;padding:12px 18px;border:1px solid #5cf6ff99;border-radius:12px;background:#04182beF;color:#bbffff;font-size:13px;font-weight:950;letter-spacing:.12em;text-align:center;white-space:nowrap;opacity:0;transition:opacity .16s ease,transform .16s ease;pointer-events:none}
+.event-toast.visible{opacity:1;transform:translate(-50%,-50%) scale(1)}
+.event-toast[data-tone="danger"]{border-color:#ff6685;color:#ffd0de;background:#2a1021f0}
+.event-toast[data-tone="gold"]{border-color:#ffe28a;color:#fff0b8;background:#28200df0}
+.restart{pointer-events:auto;width:100%;margin-top:8px;padding:12px;border:1px solid #547797;border-radius:11px;background:#0b1a30;color:#c1d8ed;font-size:10px;font-weight:900;letter-spacing:.14em}
+[hidden]{display:none!important}
 @media(max-width:520px){.view-switch{top:48px;left:10px}.view-switch button{font-size:8px;padding:8px 10px;min-height:32px}}
 @media(pointer:coarse){.touch-controls{display:flex;flex-direction:column}.tip{display:none}.bottom{justify-content:flex-end}.telemetry{margin-left:auto}.readout{min-width:65px;padding:7px 8px}}
-@media(max-width:520px){.top{align-items:flex-start}.brand{font-size:9px;letter-spacing:.16em}.readouts{gap:5px}.readout{min-width:57px}.readout small{font-size:7px}.readout b{font-size:15px}.telemetry{font-size:8px;padding:7px 8px}.touch-controls{left:10px;bottom:64px}.touch-controls button{width:39px;height:38px}.debug-toggle{bottom:12px}}
+@media(max-width:520px){.top{align-items:flex-start;flex-direction:column}.brand{font-size:9px;letter-spacing:.16em}.readouts{gap:5px;justify-content:flex-start}.readout{min-width:57px}.readout.integrity-readout{min-width:96px}.readout.combo-readout{min-width:62px}.readout small{font-size:7px}.readout b{font-size:15px}.telemetry{font-size:8px;padding:7px 8px}.touch-controls{left:10px;bottom:64px}.touch-controls button{width:39px;height:38px}.debug-toggle{bottom:12px}.pause-toggle{font-size:8px;padding:8px 9px}}
 @media(max-height:600px){.panel{padding:17px}.desc{margin-bottom:10px}.control-grid{margin-bottom:12px}.touch-controls{bottom:53px}}
 </style>
 </head>
@@ -44,14 +63,19 @@
    <div class="readout"><small>DATA SCORE</small><b id="score">0000</b></div>
    <div class="readout"><small>PERSONAL BEST</small><b id="best">0000</b></div>
    <div class="readout"><small>LINK SPEED</small><b id="speed">1.0×</b></div>
+   <div class="readout integrity-readout" id="integrityReadout"><small>ENVELOPE INTEGRITY</small><b id="integrity">100%</b><div class="integrity-track"><i id="integrityBar"></i></div></div>
+   <div class="readout combo-readout" id="comboReadout"><small>COMBO</small><b id="combo">×1</b><small id="comboCount">0 CHAIN</small></div>
+   <button class="pause-toggle" id="pauseToggle" type="button" disabled>PAUSE</button>
   </div>
  </div>
  <div class="bottom">
-  <div class="tip">W / S PITCH · A / D HEADING · Q / E ROLL · V VIEW<br>FLY THROUGH THE OPENINGS · KEEP THE ENVELOPE OFF THE WALLS</div>
+  <div class="tip">W / S PITCH · A / D HEADING · Q / E ROLL · V VIEW · P / ESC PAUSE<br>FLY THROUGH THE OPENINGS · KEEP THE ENVELOPE OFF THE WALLS</div>
   <div class="telemetry"><span id="attitude">P 0° &nbsp; H 0° &nbsp; R 0°</span><span id="clearance">3.84 m</span><span id="cameraMode">THIRD PERSON</span></div>
   <div id="localSave">BEST SAVED ON THIS DEVICE</div>
  </div>
 </div>
+<div class="traffic-warning" id="trafficWarning" hidden aria-live="polite"></div>
+<div class="event-toast" id="eventToast" aria-live="polite"></div>
 <div class="touch-controls" aria-label="Flight controls">
  <div class="key-row"><button data-key="q" aria-label="Roll clockwise">Q</button><button data-key="w" aria-label="Pitch forward">W</button><button data-key="e" aria-label="Roll anticlockwise">E</button></div>
  <div class="key-row"><button data-key="a" aria-label="Steer left">A</button><button data-key="s" aria-label="Pitch backward">S</button><button data-key="d" aria-label="Steer right">D</button></div>
@@ -63,7 +87,7 @@
 <button class="debug-toggle" id="debugToggle" type="button" aria-pressed="false">HITBOXES: OFF</button>
 <div class="overlay" id="overlay">
  <div class="panel">
-  <div class="kicker">ETHERNET BACKBONE // ENVELOPE FLIGHT</div>
+  <div class="kicker" id="kicker">ETHERNET BACKBONE // ENVELOPE FLIGHT</div>
   <h1>NEON <span>DODGE</span></h1>
   <p class="desc" id="desc">You are inside the data packet. Pilot the envelope through a living Ethernet tunnel, avoid incoming traffic, skim past the walls and collect signal cores.</p>
   <div class="control-grid">
@@ -73,8 +97,11 @@
    <div><b>INERTIA</b>SMOOTH<br>FLIGHT RESPONSE</div>
    <div><b>WALLS</b>REAL<br>COLLISION BOUNDARY</div>
    <div><b>V</b>SWITCH<br>CAMERA VIEW</div>
+   <div><b>P / ESC</b>PAUSE<br>RESUME ANYTIME</div>
+   <div><b>INTEGRITY</b>TAKE HITS<br>BEFORE THE LINK FAILS</div>
   </div>
   <button class="start" id="start">ENTER THE CABLE</button>
+  <button class="restart" id="restartRun" type="button" hidden>RESTART RUN</button>
   <div class="sub">THE LINK IS LOCAL. PERSONAL BESTS STAY ON THIS DEVICE.</div>
  </div>
 </div>
