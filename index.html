@@ -35,6 +35,13 @@
 .integrity-track{height:5px;margin-top:6px;border-radius:9px;overflow:hidden;background:#284156}
 .integrity-track i{display:block;width:100%;height:100%;border-radius:9px;background:linear-gradient(90deg,#4dffbd,#5cf6ff);transition:width .18s ease,background .18s ease}
 .integrity-readout.danger .integrity-track i{background:linear-gradient(90deg,#ffb45e,#ff557d)}
+.scrape-readout{min-width:91px;opacity:.58;transition:opacity .18s ease,border-color .18s ease,box-shadow .18s ease}
+.scrape-readout.active{opacity:1;border-color:#9aaf82aa}
+.scrape-readout .integrity-track i{background:linear-gradient(90deg,#55f4ff,#f5d66b)}
+.scrape-readout.warning{border-color:#e8a34aaa}
+.scrape-readout.warning .integrity-track i{background:linear-gradient(90deg,#ffd36b,#ff984f)}
+.scrape-readout.critical{border-color:#ff557daa;box-shadow:0 0 18px #ff3d7a33}
+.scrape-readout.critical .integrity-track i{background:linear-gradient(90deg,#ff984f,#ff557d)}
 .combo-readout{min-width:73px;opacity:.5;transition:opacity .18s ease,border-color .18s ease}
 .combo-readout.active{opacity:1;border-color:#5cf6ff99;box-shadow:0 0 18px #5cf6ff22}
 .combo-readout b{color:#9ffff0}
@@ -50,7 +57,7 @@
 [hidden]{display:none!important}
 @media(max-width:520px){.view-switch{top:48px;left:10px}.view-switch button{font-size:8px;padding:8px 10px;min-height:32px}}
 @media(pointer:coarse){.touch-controls{display:flex;flex-direction:column}.tip{display:none}.bottom{justify-content:flex-end}.telemetry{margin-left:auto}.readout{min-width:65px;padding:7px 8px}}
-@media(max-width:520px){.top{align-items:flex-start;flex-direction:column}.brand{font-size:9px;letter-spacing:.16em}.readouts{gap:5px;justify-content:flex-start}.readout{min-width:57px}.readout.integrity-readout{min-width:96px}.readout.combo-readout{min-width:62px}.readout small{font-size:7px}.readout b{font-size:15px}.telemetry{font-size:8px;padding:7px 8px}.touch-controls{left:10px;bottom:64px}.touch-controls button{width:39px;height:38px}.debug-toggle{bottom:12px}.pause-toggle{font-size:8px;padding:8px 9px}}
+@media(max-width:520px){.top{align-items:flex-start;flex-direction:column}.brand{font-size:9px;letter-spacing:.16em}.readouts{gap:5px;justify-content:flex-start}.readout{min-width:57px}.readout.integrity-readout{min-width:96px}.readout.scrape-readout{min-width:86px}.readout.combo-readout{min-width:62px}.readout small{font-size:7px}.readout b{font-size:15px}.telemetry{font-size:8px;padding:7px 8px}.touch-controls{left:10px;bottom:64px}.touch-controls button{width:39px;height:38px}.debug-toggle{bottom:12px}.pause-toggle{font-size:8px;padding:8px 9px}}
 @media(max-height:600px){.panel{padding:17px}.desc{margin-bottom:10px}.control-grid{margin-bottom:12px}.touch-controls{bottom:53px}}
 </style>
 </head>
@@ -64,6 +71,7 @@
    <div class="readout"><small>PERSONAL BEST</small><b id="best">0000</b></div>
    <div class="readout"><small>LINK SPEED</small><b id="speed">1.0×</b></div>
    <div class="readout integrity-readout" id="integrityReadout"><small>ENVELOPE INTEGRITY</small><b id="integrity">100%</b><div class="integrity-track"><i id="integrityBar"></i></div></div>
+   <div class="readout scrape-readout" id="scrapeReadout"><small>WALL SCRAPE</small><b id="scrape">0%</b><div class="integrity-track" role="meter" aria-label="Wall scrape severity" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="scrapeBar"></i></div></div>
    <div class="readout combo-readout" id="comboReadout"><small>COMBO</small><b id="combo">×1</b><small id="comboCount">0 CHAIN</small></div>
    <button class="pause-toggle" id="pauseToggle" type="button" disabled>PAUSE</button>
   </div>

@@ -32,8 +32,9 @@ The envelope body and its collision volume are reduced by 10%. First-person view
 
 ## Gameplay systems
 
-- Envelope integrity begins at 100%. Wall scrapes and incoming packet impacts reduce integrity instead of ending the run on the first hit.
-- Wall contact applies a small inward correction; damage has a short cooldown so one scrape cannot drain the envelope in consecutive frames.
+- Envelope integrity begins at 100%. Sustained wall scraping and incoming packet impacts reduce integrity instead of ending the run on the first hit.
+- The **WALL SCRAPE** meter rises while the envelope remains within 0.2 m of a tunnel wall. Scrape damage is applied continuously and accelerates as severity builds; steering clear lets the meter cool back to zero without restoring lost integrity.
+- Wall contact applies a small inward correction. Incoming packet impacts retain their short damage cooldown; continuous wall scraping uses its own time-based damage model.
 - A run ends when integrity reaches zero. The pause overlay can resume the same run or restart it.
 - Close, clean passes by incoming packets award near-miss points. Collecting a data core also advances the combo.
 - Combo rewards increase in steps up to a 5× multiplier. The chain expires after 3.2 seconds without a successful event and resets when damage is taken.
