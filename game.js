@@ -10,6 +10,14 @@ import {
 } from './collision.mjs';
 import { createFlightState, stepFlight } from './flight.mjs';
 import { rand } from './game-utils.mjs';
+import {
+  createGameplayState,
+  tickGameplayState,
+  applyDamage,
+  awardComboReward,
+  measureNearMiss,
+  NEAR_MISS_CLEARANCE
+} from './gameplay.mjs';
 
 const root = document.querySelector('#game');
 const $ = id => document.getElementById(id);
@@ -401,9 +409,13 @@ let hitboxDebug = false;
 let hitboxBeforeFirstPerson = false;
 let viewMode = 'third';
 let wallClearance = 99;
+let gameplayState = createGameplayState();
+let paused = false;
+let eventUntil = 0;
 const activeKeys = new Set();
 
 $('best').textContent = String(best).padStart(4, '0');
+$('pauseToggle').disabled = true;
 
 function makePacket(z) {
   const labels = ['PING', 'SYNC', 'HTTP', '0101', 'VOICE', 'STREAM', 'PACKET', 'DNS'];
@@ -457,7 +469,8 @@ function makePacket(z) {
   const packet = {
     group, z, x: rand(-2.95, 2.95), y: rand(-2.8, 2.8), w, h, d,
     fast, speed: fast ? rand(19, 27) : rand(7, 11),
-    angle: rand(-0.32, 0.32), angleSpeed: rand(-0.65, 0.65), collider
+    angle: rand(-0.32, 0.32), angleSpeed: rand(-0.65, 0.65), collider,
+    nearMissChecked: false, collided: false
   };
   objects.push(packet);
   scene.add(group);
@@ -572,25 +585,116 @@ function start() {
   elapsed = 0;
   spawn = 0.65;
   coreSpawn = 2.5;
+  gameplayState = createGameplayState();
+  eventUntil = 0;
+  paused = false;
   resetFlight();
   running = true;
   $('overlay').hidden = true;
+  $('kicker').textContent = 'ETHERNET BACKBONE // ENVELOPE FLIGHT';
   $('start').textContent = 'ENTER THE CABLE';
+  $('restartRun').hidden = true;
+  $('pauseToggle').disabled = false;
+  $('pauseToggle').textContent = 'PAUSE';
   $('localSave').textContent = 'BEST SAVED ON THIS DEVICE';
+  announceEvent('LINK ESTABLISHED', 'cyan', 1.8);
+  updateGameplayHud();
   last = performance.now();
   requestAnimationFrame(loop);
 }
-$('start').addEventListener('click', start);
+
+function resumeRun() {
+  if (!paused || running) return;
+  paused = false;
+  running = true;
+  $('overlay').hidden = true;
+  $('pauseToggle').disabled = false;
+  $('pauseToggle').textContent = 'PAUSE';
+  last = performance.now();
+  requestAnimationFrame(loop);
+}
+
+function pauseRun() {
+  if (!running) return;
+  running = false;
+  paused = true;
+  activeKeys.clear();
+  $('kicker').textContent = 'LINK PAUSED';
+  $('desc').textContent = `Run frozen at ${Math.floor(score)} data points. Envelope integrity: ${Math.round(gameplayState.integrity)}%. Resume to continue the same run, or restart from the beginning.`;
+  $('start').textContent = 'RESUME RUN';
+  $('restartRun').hidden = false;
+  $('pauseToggle').disabled = true;
+  $('overlay').hidden = false;
+}
+
+$('start').addEventListener('click', () => {
+  if (paused) resumeRun();
+  else start();
+});
+$('restartRun').addEventListener('click', start);
+$('pauseToggle').addEventListener('click', pauseRun);
+
+function announceEvent(message, tone = 'cyan', duration = 1.45) {
+  const toast = $('eventToast');
+  toast.textContent = message;
+  toast.dataset.tone = tone;
+  toast.classList.add('visible');
+  eventUntil = elapsed + duration;
+}
+
+function updateGameplayHud() {
+  const integrity = Math.round(gameplayState.integrity);
+  $('integrity').textContent = integrity + '%';
+  $('integrityBar').style.width = integrity + '%';
+  $('integrityReadout').classList.toggle('danger', integrity <= 35);
+  $('integrityReadout').classList.toggle('critical', integrity <= 15);
+  $('combo').textContent = '×' + gameplayState.multiplier.toFixed(gameplayState.multiplier % 1 ? 1 : 0);
+  $('comboCount').textContent = gameplayState.combo + ' CHAIN';
+  $('comboReadout').classList.toggle('active', gameplayState.combo > 0);
+  if (eventUntil <= elapsed) $('eventToast').classList.remove('visible');
+}
+
+function updateTrafficWarning() {
+  let nearest = null;
+  let nearestDistance = Infinity;
+  for (const object of objects) {
+    if (object.collided) continue;
+    const distance = object.z - player.z;
+    if (distance > 0 && distance < nearestDistance) {
+      nearest = object;
+      nearestDistance = distance;
+    }
+  }
+
+  const warning = $('trafficWarning');
+  if (!nearest || nearestDistance > 82) {
+    warning.hidden = true;
+    return;
+  }
+  const dx = nearest.x - player.x;
+  const dy = nearest.y - player.y;
+  const direction = Math.abs(dx) >= Math.abs(dy)
+    ? (dx < 0 ? 'LEFT' : 'RIGHT')
+    : (dy < 0 ? 'BELOW' : 'ABOVE');
+  warning.textContent = `INCOMING DATA · ${direction} · ${Math.round(nearestDistance)}m`;
+  warning.classList.toggle('urgent', nearestDistance < 34);
+  warning.hidden = false;
+}
 
 function finish(reason, detail) {
   running = false;
+  paused = false;
   activeKeys.clear();
+  $('pauseToggle').disabled = true;
+  $('pauseToggle').textContent = 'PAUSE';
+  $('restartRun').hidden = true;
   best = Math.max(best, Math.floor(score));
   localStorage.setItem('nd-best', String(best));
   $('best').textContent = String(best).padStart(4, '0');
-  $('desc').textContent = `${detail} You transmitted ${Math.floor(score)} data points. Your best run is ${best}.`;
+  $('kicker').textContent = reason === 'complete' ? 'DESTINATION REACHED' : 'ENVELOPE DESTROYED';
+  $('desc').textContent = `${detail} You transmitted ${Math.floor(score)} data points. Remaining integrity: ${Math.round(gameplayState.integrity)}%. Your best run is ${best}.`;
   $('localSave').textContent = reason === 'complete' ? 'LINK DESTINATION REACHED' : 'PERSONAL BEST SAVED LOCALLY';
-  $('start').textContent = reason === 'complete' ? 'RUN THE LINK AGAIN' : 'RECONNECT';
+  $('start').textContent = 'START NEW RUN';
   $('overlay').hidden = false;
 }
 
@@ -607,6 +711,12 @@ function readFlightInput() {
 const controlledKeys = new Set(['w', 'a', 's', 'd', 'q', 'e', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright']);
 addEventListener('keydown', event => {
   const key = event.key.toLowerCase();
+  if (key === 'p' || key === 'escape') {
+    event.preventDefault();
+    if (running) pauseRun();
+    else if (paused) resumeRun();
+    return;
+  }
   if (key === 'h') {
     event.preventDefault();
     setHitboxDebug();
@@ -698,6 +808,7 @@ function createObstacleBox(object) {
 
 function update(dt) {
   elapsed += dt;
+  tickGameplayState(gameplayState, dt);
   const difficulty = 1 + elapsed / 55;
   const travel = FORWARD_SPEED + Math.min(7, elapsed * 0.055);
   stepFlight(player.flight, readFlightInput(), dt);
@@ -722,20 +833,35 @@ function update(dt) {
     coreSpawn = rand(3.2, 5.2);
   }
 
-  const playerBox = createPlayerBox();
+  let playerBox = createPlayerBox();
   wallClearance = Infinity;
+  let contactNormal = { x: 1, y: 0 };
   for (let index = 0; index < WALL_NORMALS.length; index += 1) {
     const normal = WALL_NORMALS[index];
     const centerProjection = player.x * normal.x + player.y * normal.y;
     const envelopeExtent = obbRadiusInDirection(playerBox, normal);
-    wallClearance = Math.min(wallClearance, WALL_SUPPORT[index] - centerProjection - envelopeExtent);
+    const clearance = WALL_SUPPORT[index] - centerProjection - envelopeExtent;
+    if (clearance < wallClearance) {
+      wallClearance = clearance;
+      contactNormal = normal;
+    }
   }
   if (wallClearance <= 0) {
-    finish('wall', 'The envelope clipped the tunnel wall. You lost the signal at the boundary.');
-    return;
+    const penetration = -wallClearance;
+    player.x -= contactNormal.x * (penetration + 0.08);
+    player.y -= contactNormal.y * (penetration + 0.08);
+    wallClearance = 0.08;
+    playerBox = createPlayerBox();
+    const impact = applyDamage(gameplayState, 24);
+    if (impact.applied > 0) announceEvent(`WALL SCRAPE · −${impact.applied}%`, 'danger');
+    if (impact.destroyed) {
+      finish('destroyed', 'Repeated wall impacts depleted the envelope integrity.');
+      return;
+    }
   }
 
   for (const object of objects) {
+    if (object.collided) continue;
     object.angle += object.angleSpeed * dt;
     const objectFrame = frameAt(Math.min(LINK_LENGTH - 8, object.z));
     object.group.position.copy(objectFrame.p)
@@ -743,11 +869,45 @@ function update(dt) {
       .addScaledVector(objectFrame.up, object.y);
     object.group.quaternion.copy(tunnelRotation(objectFrame))
       .multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), object.angle));
-    if (Math.abs(object.z - player.z) < 5.5 && obbIntersectsObb(playerBox, createObstacleBox(object))) {
-      finish('collision', 'An incoming data packet struck your envelope. The connection dropped.');
-      return;
+
+    const relativeZ = object.z - player.z;
+    const collision = Math.abs(relativeZ) < 5.5 &&
+      obbIntersectsObb(playerBox, createObstacleBox(object));
+    if (collision) {
+      object.collided = true;
+      scene.remove(object.group);
+      disposeGroup(object.group);
+      const impact = applyDamage(gameplayState, object.fast ? 38 : 32);
+      if (impact.applied > 0) announceEvent(`DATA IMPACT · −${impact.applied}%`, 'danger');
+      if (impact.destroyed) {
+        finish('destroyed', 'An incoming data packet shattered the envelope.');
+        return;
+      }
+      continue;
+    }
+
+    if (!object.nearMissChecked && relativeZ <= 3) {
+      object.nearMissChecked = true;
+      if (relativeZ >= -4) {
+        const cos = Math.abs(Math.cos(object.angle));
+        const sin = Math.abs(Math.sin(object.angle));
+        const clearance = measureNearMiss({
+          dx: object.x - player.x,
+          dy: object.y - player.y,
+          playerHalfWidth: obbRadiusInDirection(playerBox, { x: 1, y: 0, z: 0 }),
+          playerHalfHeight: obbRadiusInDirection(playerBox, { x: 0, y: 1, z: 0 }),
+          obstacleHalfWidth: (cos * object.w + sin * object.h) / 2,
+          obstacleHalfHeight: (sin * object.w + cos * object.h) / 2
+        });
+        if (clearance > 0 && clearance <= NEAR_MISS_CLEARANCE) {
+          const reward = awardComboReward(gameplayState, 60, 'near-miss');
+          score += reward.points;
+          announceEvent(`NEAR MISS +${reward.points} · ×${reward.multiplier.toFixed(1)}`, 'cyan');
+        }
+      }
     }
   }
+
   for (const core of cores) {
     core.group.rotation.x += dt * 1.15;
     core.group.rotation.y += dt * 1.6;
@@ -755,12 +915,15 @@ function update(dt) {
       { x: core.x, y: core.y, z: core.z }, CORE_HIT_RADIUS, playerBox
     )) {
       core.taken = true;
-      score += 150;
+      const reward = awardComboReward(gameplayState, 150, 'core');
+      score += reward.points;
       core.group.visible = false;
+      announceEvent(`CORE +${reward.points} · ×${reward.multiplier.toFixed(1)}`, 'gold');
     }
   }
 
   objects = objects.filter(object => {
+    if (object.collided) return false;
     if (object.z < player.z - 14) {
       scene.remove(object.group);
       disposeGroup(object.group);
@@ -811,10 +974,12 @@ function update(dt) {
   $('clearance').classList.toggle('danger', wallClearance < 0.85);
   $('score').textContent = String(Math.floor(score)).padStart(4, '0');
   $('speed').textContent = (travel / FORWARD_SPEED).toFixed(1) + '×';
+  updateGameplayHud();
+  updateTrafficWarning();
 
   keyLight.position.copy(worldPosition).addScaledVector(upWorld, 2.5);
   glowLight.position.copy(worldPosition).addScaledVector(forwardWorld, 3.5);
-  playerCraft.userData.collider.visible = hitboxDebug;
+  playerCraft.userData.collider.visible = viewMode === 'first' || hitboxDebug;
   if (player.z >= LINK_LENGTH - 20) {
     finish('complete', 'You navigated the full Ethernet backbone and delivered the packet.');
   }
