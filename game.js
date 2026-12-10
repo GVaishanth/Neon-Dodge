@@ -20,6 +20,15 @@ import {
   WALL_SCRAPE_CLEARANCE,
   tickWallScrape
 } from './gameplay.mjs';
+import {
+  createObstacleSystem,
+  registerObstacle,
+  tickObstacleSystem,
+  resolveObstacle,
+  getNearestObstacleAhead,
+  pruneObstacleSystem,
+  clearObstacleSystem
+} from './obstacle-system.mjs';
 
 const root = document.querySelector('#game');
 const $ = id => document.getElementById(id);
@@ -398,7 +407,8 @@ player.collider = {
   axes: [new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, 1)]
 };
 
-let objects = [];
+const obstacleSystem = createObstacleSystem();
+const objects = obstacleSystem.active;
 let cores = [];
 let score = 0;
 let best = Number(localStorage.getItem('nd-best') || 0);
@@ -474,7 +484,7 @@ function makePacket(z) {
     angle: rand(-0.32, 0.32), angleSpeed: rand(-0.65, 0.65), collider,
     nearMissChecked: false, collided: false
   };
-  objects.push(packet);
+  registerObstacle(obstacleSystem, packet, 'packet');
   scene.add(group);
   placeObject(packet);
 }
@@ -530,7 +540,7 @@ function clearObjects() {
     scene.remove(object.group);
     disposeGroup(object.group);
   }
-  objects = [];
+  clearObstacleSystem(obstacleSystem);
   cores = [];
 }
 
@@ -664,17 +674,8 @@ function updateGameplayHud() {
 }
 
 function updateTrafficWarning() {
-  let nearest = null;
-  let nearestDistance = Infinity;
-  for (const object of objects) {
-    if (object.collided) continue;
-    const distance = object.z - player.z;
-    if (distance > 0 && distance < nearestDistance) {
-      nearest = object;
-      nearestDistance = distance;
-    }
-  }
-
+  const nearest = getNearestObstacleAhead(obstacleSystem, player.z, 82);
+  const nearestDistance = nearest ? nearest.z - player.z : Infinity;
   const warning = $('trafficWarning');
   if (!nearest || nearestDistance > 82) {
     warning.hidden = true;
@@ -818,6 +819,9 @@ function createObstacleBox(object) {
 function update(dt) {
   elapsed += dt;
   tickGameplayState(gameplayState, dt);
+  tickObstacleSystem(obstacleSystem, dt, object => {
+    object.angle += object.angleSpeed * dt;
+  });
   const difficulty = 1 + elapsed / 55;
   const travel = FORWARD_SPEED + Math.min(7, elapsed * 0.055);
   stepFlight(player.flight, readFlightInput(), dt);
@@ -875,8 +879,7 @@ function update(dt) {
   }
 
   for (const object of objects) {
-    if (object.collided) continue;
-    object.angle += object.angleSpeed * dt;
+    if (object.status !== 'active') continue;
     const objectFrame = frameAt(Math.min(LINK_LENGTH - 8, object.z));
     object.group.position.copy(objectFrame.p)
       .addScaledVector(objectFrame.right, object.x)
@@ -888,9 +891,7 @@ function update(dt) {
     const collision = Math.abs(relativeZ) < 5.5 &&
       obbIntersectsObb(playerBox, createObstacleBox(object));
     if (collision) {
-      object.collided = true;
-      scene.remove(object.group);
-      disposeGroup(object.group);
+      resolveObstacle(obstacleSystem, object.id, 'collided');
       const impact = applyDamage(gameplayState, object.fast ? 38 : 32);
       if (impact.applied > 0) announceEvent(`DATA IMPACT · −${impact.applied}%`, 'danger');
       if (impact.destroyed) {
@@ -936,15 +937,14 @@ function update(dt) {
     }
   }
 
-  objects = objects.filter(object => {
-    if (object.collided) return false;
-    if (object.z < player.z - 14) {
-      scene.remove(object.group);
-      disposeGroup(object.group);
-      return false;
-    }
-    return true;
-  });
+  const removedObstacles = pruneObstacleSystem(
+    obstacleSystem,
+    object => object.z < player.z - 14
+  );
+  for (const object of removedObstacles) {
+    scene.remove(object.group);
+    disposeGroup(object.group);
+  }
   cores = cores.filter(core => {
     if (core.taken || core.z < player.z - 12) {
       scene.remove(core.group);
