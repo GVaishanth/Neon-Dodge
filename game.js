@@ -29,6 +29,7 @@ import {
   pruneObstacleSystem,
   clearObstacleSystem
 } from './obstacle-system.mjs';
+import { ROTATING_GATE_DIMENSIONS, createRotatingGateCollisionBoxes } from './rotating-gate.mjs';
 
 const root = document.querySelector('#game');
 const $ = id => document.getElementById(id);
@@ -416,6 +417,7 @@ let running = false;
 let last = 0;
 let elapsed = 0;
 let spawn = 0;
+let gateSpawn = 0;
 let coreSpawn = 0;
 let hitboxDebug = false;
 let hitboxBeforeFirstPerson = false;
@@ -487,6 +489,49 @@ function makePacket(z) {
   registerObstacle(obstacleSystem, packet, 'packet');
   scene.add(group);
   placeObject(packet);
+}
+
+function makeRotatingGate(z) {
+  const dimensions = ROTATING_GATE_DIMENSIONS;
+  const group = new THREE.Group();
+  const rotor = new THREE.Group();
+  const collider = new THREE.Group();
+  const cyan = new THREE.MeshStandardMaterial({ color: 0x173c59, emissive: 0x1bdbff, emissiveIntensity: 1.5, metalness: 0.68, roughness: 0.26 });
+  const pink = new THREE.MeshStandardMaterial({ color: 0x54254f, emissive: 0xff4bd8, emissiveIntensity: 1.4, metalness: 0.58, roughness: 0.3 });
+  const sideWidth = (dimensions.outerWidth - dimensions.openingWidth) / 2;
+  const railHeight = (dimensions.outerHeight - dimensions.openingHeight) / 2;
+  const bars = [
+    { x: 0, y: dimensions.openingHeight / 2 + railHeight / 2, w: dimensions.outerWidth, h: railHeight, material: cyan },
+    { x: 0, y: -dimensions.openingHeight / 2 - railHeight / 2, w: dimensions.outerWidth, h: railHeight, material: cyan },
+    { x: dimensions.openingWidth / 2 + sideWidth / 2, y: 0, w: sideWidth, h: dimensions.openingHeight, material: pink },
+    { x: -dimensions.openingWidth / 2 - sideWidth / 2, y: 0, w: sideWidth, h: dimensions.openingHeight, material: pink }
+  ];
+  for (const bar of bars) {
+    const geometry = new THREE.BoxGeometry(bar.w, bar.h, dimensions.depth);
+    const mesh = new THREE.Mesh(geometry, bar.material);
+    mesh.position.set(bar.x, bar.y, 0);
+    rotor.add(mesh);
+    const edge = new THREE.LineSegments(new THREE.EdgesGeometry(geometry), new THREE.LineBasicMaterial({ color: 0x9dfaff }));
+    edge.position.copy(mesh.position);
+    rotor.add(edge);
+    const hitbox = new THREE.LineSegments(new THREE.EdgesGeometry(geometry), new THREE.LineBasicMaterial({ color: 0x88ffb7, transparent: true, opacity: 0.96, depthTest: false }));
+    hitbox.position.copy(mesh.position);
+    collider.add(hitbox);
+  }
+  const gate = {
+    group, rotor, collider,
+    x: rand(-0.55, 0.55), y: rand(-0.45, 0.45), z,
+    angle: rand(-0.48, 0.48),
+    angleSpeed: rand(0.12, 0.22) * (Math.random() < 0.5 ? -1 : 1),
+    passed: false
+  };
+  rotor.rotation.z = gate.angle;
+  collider.visible = hitboxDebug;
+  const frame = frameAt(Math.min(LINK_LENGTH - 8, z));
+  group.position.copy(frame.p).addScaledVector(frame.right, gate.x).addScaledVector(frame.up, gate.y);
+  group.quaternion.copy(tunnelRotation(frame));
+  registerObstacle(obstacleSystem, gate, 'rotating-gate');
+  scene.add(group);
 }
 
 function makeCore(z) {
@@ -596,6 +641,7 @@ function start() {
   score = 0;
   elapsed = 0;
   spawn = 0.65;
+  gateSpawn = 7.5;
   coreSpawn = 2.5;
   gameplayState = createGameplayState();
   eventUntil = 0;
@@ -686,7 +732,7 @@ function updateTrafficWarning() {
   const direction = Math.abs(dx) >= Math.abs(dy)
     ? (dx < 0 ? 'LEFT' : 'RIGHT')
     : (dy < 0 ? 'BELOW' : 'ABOVE');
-  warning.textContent = `INCOMING DATA · ${direction} · ${Math.round(nearestDistance)}m`;
+  warning.textContent = nearest.type === 'rotating-gate' ? 'ROTATING DATA GATE · ' + direction + ' · ' + Math.round(nearestDistance) + 'm' : 'INCOMING DATA · ' + direction + ' · ' + Math.round(nearestDistance) + 'm';
   warning.classList.toggle('urgent', nearestDistance < 34);
   warning.hidden = false;
 }
@@ -821,6 +867,7 @@ function update(dt) {
   tickGameplayState(gameplayState, dt);
   tickObstacleSystem(obstacleSystem, dt, object => {
     object.angle += object.angleSpeed * dt;
+    if (object.rotor) object.rotor.rotation.z = object.angle;
   });
   const difficulty = 1 + elapsed / 55;
   const travel = FORWARD_SPEED + Math.min(7, elapsed * 0.055);
@@ -839,6 +886,13 @@ function update(dt) {
   if (spawn <= 0) {
     makePacket(player.z + rand(112, 164));
     spawn = Math.max(0.36, rand(1.05, 1.65) / Math.min(2.1, difficulty));
+  }
+  gateSpawn -= dt;
+  if (gateSpawn <= 0) {
+    const gateZ = player.z + rand(128, 146);
+    const hasNearbyEncounter = objects.some(object => object.status === 'active' && Math.abs(object.z - gateZ) < 26);
+    if (!hasNearbyEncounter) makeRotatingGate(gateZ);
+    gateSpawn = hasNearbyEncounter ? 3.5 : rand(14, 18);
   }
   coreSpawn -= dt;
   if (coreSpawn <= 0) {
@@ -884,19 +938,31 @@ function update(dt) {
     object.group.position.copy(objectFrame.p)
       .addScaledVector(objectFrame.right, object.x)
       .addScaledVector(objectFrame.up, object.y);
-    object.group.quaternion.copy(tunnelRotation(objectFrame))
-      .multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), object.angle));
+    object.group.quaternion.copy(tunnelRotation(objectFrame));
+    if (!object.rotor) object.group.quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), object.angle));
 
     const relativeZ = object.z - player.z;
-    const collision = Math.abs(relativeZ) < 5.5 &&
-      obbIntersectsObb(playerBox, createObstacleBox(object));
+    const collision = object.type === 'rotating-gate'
+      ? Math.abs(relativeZ) < 0.7 && createRotatingGateCollisionBoxes(object).some(bar => obbIntersectsObb(playerBox, bar))
+      : Math.abs(relativeZ) < 5.5 && obbIntersectsObb(playerBox, createObstacleBox(object));
     if (collision) {
       resolveObstacle(obstacleSystem, object.id, 'collided');
-      const impact = applyDamage(gameplayState, object.fast ? 38 : 32);
-      if (impact.applied > 0) announceEvent(`DATA IMPACT · −${impact.applied}%`, 'danger');
+      const impact = applyDamage(gameplayState, object.type === 'rotating-gate' ? 28 : (object.fast ? 38 : 32));
+      if (impact.applied > 0) announceEvent((object.type === 'rotating-gate' ? 'GATE IMPACT' : 'DATA IMPACT') + ' · −' + impact.applied + '%', 'danger');
       if (impact.destroyed) {
-        finish('destroyed', 'An incoming data packet shattered the envelope.');
+        finish('destroyed', object.type === 'rotating-gate' ? 'The rotating data gate shattered the envelope.' : 'An incoming data packet shattered the envelope.');
         return;
+      }
+      continue;
+    }
+
+    if (object.type === 'rotating-gate') {
+      if (!object.passed && relativeZ < -0.7) {
+        object.passed = true;
+        resolveObstacle(obstacleSystem, object.id, 'cleared');
+        const reward = awardComboReward(gameplayState, 110, 'gate-clear');
+        score += reward.points;
+        announceEvent('GATE CLEARED +' + reward.points + ' · ×' + reward.multiplier.toFixed(1), 'gold');
       }
       continue;
     }
