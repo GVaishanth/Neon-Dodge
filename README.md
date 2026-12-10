@@ -40,6 +40,12 @@ The envelope body and its collision volume are reduced by 10%. First-person view
 - Combo rewards increase in steps up to a 5× multiplier. The chain expires after 3.2 seconds without a successful event and resets when damage is taken.
 - The HUD shows integrity, combo multiplier, and a directional warning for the nearest incoming packet.
 
+## Obstacle framework
+
+- Incoming data packets use a renderer-independent lifecycle manager with stable IDs, type tags, active/resolved states, elapsed lifetimes, warning selection, and bounded active capacity.
+- Collision resolution and passed-obstacle cleanup share the same lifecycle path, providing a common foundation for gates, lasers, turbines, and moving barriers.
+- Rendering and collision geometry remain in the game layer; the framework preserves the existing oriented-box collision checks.
+
 ## Environment and collision
 
 - The tunnel uses a dark structural shell, modular curved wall panels, visible panel seams, structural ribs, embedded neon circuit traces, and wall lamps.
