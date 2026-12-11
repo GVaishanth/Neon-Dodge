@@ -30,6 +30,7 @@ import {
   clearObstacleSystem
 } from './obstacle-system.mjs';
 import { ROTATING_GATE_DIMENSIONS, createRotatingGateCollisionBoxes } from './rotating-gate.mjs';
+import { LASER_BARRIER_DIMENSIONS, getLaserBarrierState, createLaserBarrierCollisionBox } from './laser-barrier.mjs';
 
 const root = document.querySelector('#game');
 const $ = id => document.getElementById(id);
@@ -418,6 +419,7 @@ let last = 0;
 let elapsed = 0;
 let spawn = 0;
 let gateSpawn = 0;
+let laserSpawn = 0;
 let coreSpawn = 0;
 let hitboxDebug = false;
 let hitboxBeforeFirstPerson = false;
@@ -534,6 +536,29 @@ function makeRotatingGate(z) {
   scene.add(group);
 }
 
+function makeLaserBarrier(z) {
+  const group = new THREE.Group();
+  const beamGeometry = new THREE.BoxGeometry(LASER_BARRIER_DIMENSIONS.width, LASER_BARRIER_DIMENSIONS.thickness, LASER_BARRIER_DIMENSIONS.depth);
+  const beam = new THREE.Mesh(beamGeometry, new THREE.MeshBasicMaterial({ color: 0xff3d75, transparent: true, opacity: 0.96, toneMapped: false }));
+  group.add(beam);
+  const glow = new THREE.Mesh(new THREE.BoxGeometry(LASER_BARRIER_DIMENSIONS.width, 0.34, 0.2), new THREE.MeshBasicMaterial({ color: 0xff245f, transparent: true, opacity: 0.22, depthWrite: false, toneMapped: false }));
+  group.add(glow);
+  const collider = new THREE.LineSegments(new THREE.EdgesGeometry(beamGeometry), new THREE.LineBasicMaterial({ color: 0x88ffb7, transparent: true, opacity: 0.96, depthTest: false }));
+  collider.visible = hitboxDebug;
+  collider.renderOrder = 30;
+  group.add(collider);
+  const barrier = { group, beam, glow, collider, x: rand(-0.25, 0.25), y: 0, z, phaseOffset: rand(0, LASER_BARRIER_DIMENSIONS.period), passed: false };
+  const initial = getLaserBarrierState(0, barrier.phaseOffset);
+  beam.position.y = initial.beamY;
+  glow.position.y = initial.beamY;
+  collider.position.y = initial.beamY;
+  const frame = frameAt(Math.min(LINK_LENGTH - 8, z));
+  group.position.copy(frame.p).addScaledVector(frame.right, barrier.x).addScaledVector(frame.up, barrier.y);
+  group.quaternion.copy(tunnelRotation(frame));
+  registerObstacle(obstacleSystem, barrier, 'laser-barrier');
+  scene.add(group);
+}
+
 function makeCore(z) {
   const group = new THREE.Group();
   const crystal = new THREE.Mesh(
@@ -642,6 +667,7 @@ function start() {
   elapsed = 0;
   spawn = 0.65;
   gateSpawn = 7.5;
+  laserSpawn = 10.5;
   coreSpawn = 2.5;
   gameplayState = createGameplayState();
   eventUntil = 0;
@@ -732,7 +758,15 @@ function updateTrafficWarning() {
   const direction = Math.abs(dx) >= Math.abs(dy)
     ? (dx < 0 ? 'LEFT' : 'RIGHT')
     : (dy < 0 ? 'BELOW' : 'ABOVE');
-  warning.textContent = nearest.type === 'rotating-gate' ? 'ROTATING DATA GATE · ' + direction + ' · ' + Math.round(nearestDistance) + 'm' : 'INCOMING DATA · ' + direction + ' · ' + Math.round(nearestDistance) + 'm';
+  if (nearest.type === 'rotating-gate') {
+    warning.textContent = 'ROTATING DATA GATE · ' + direction + ' · ' + Math.round(nearestDistance) + 'm';
+  } else if (nearest.type === 'laser-barrier') {
+    const laser = getLaserBarrierState(nearest.age, nearest.phaseOffset);
+    const escape = nearest.y + laser.beamY < player.y ? 'ABOVE' : 'BELOW';
+    warning.textContent = (laser.active ? 'LASER ACTIVE · MOVE ' + escape : 'LASER OFF · SAFE WINDOW') + ' · ' + Math.round(nearestDistance) + 'm';
+  } else {
+    warning.textContent = 'INCOMING DATA · ' + direction + ' · ' + Math.round(nearestDistance) + 'm';
+  }
   warning.classList.toggle('urgent', nearestDistance < 34);
   warning.hidden = false;
 }
@@ -866,8 +900,17 @@ function update(dt) {
   elapsed += dt;
   tickGameplayState(gameplayState, dt);
   tickObstacleSystem(obstacleSystem, dt, object => {
-    object.angle += object.angleSpeed * dt;
+    if (object.type !== 'laser-barrier') object.angle += object.angleSpeed * dt;
     if (object.rotor) object.rotor.rotation.z = object.angle;
+    if (object.type === 'laser-barrier') {
+      const laser = getLaserBarrierState(object.age, object.phaseOffset);
+      object.active = laser.active;
+      object.beam.position.y = laser.beamY;
+      object.glow.position.y = laser.beamY;
+      object.collider.position.y = laser.beamY;
+      object.beam.material.color.setHex(laser.active ? 0xff3d75 : 0x4b7186);
+      object.glow.visible = laser.active;
+    }
   });
   const difficulty = 1 + elapsed / 55;
   const travel = FORWARD_SPEED + Math.min(7, elapsed * 0.055);
@@ -893,6 +936,13 @@ function update(dt) {
     const hasNearbyEncounter = objects.some(object => object.status === 'active' && Math.abs(object.z - gateZ) < 26);
     if (!hasNearbyEncounter) makeRotatingGate(gateZ);
     gateSpawn = hasNearbyEncounter ? 3.5 : rand(14, 18);
+  }
+  laserSpawn -= dt;
+  if (laserSpawn <= 0) {
+    const laserZ = player.z + rand(124, 148);
+    const hasNearbyEncounter = objects.some(object => object.status === 'active' && Math.abs(object.z - laserZ) < 30);
+    if (!hasNearbyEncounter) makeLaserBarrier(laserZ);
+    laserSpawn = hasNearbyEncounter ? 4.0 : rand(15, 19);
   }
   coreSpawn -= dt;
   if (coreSpawn <= 0) {
@@ -944,13 +994,18 @@ function update(dt) {
     const relativeZ = object.z - player.z;
     const collision = object.type === 'rotating-gate'
       ? Math.abs(relativeZ) < 0.7 && createRotatingGateCollisionBoxes(object).some(bar => obbIntersectsObb(playerBox, bar))
-      : Math.abs(relativeZ) < 5.5 && obbIntersectsObb(playerBox, createObstacleBox(object));
+      : object.type === 'laser-barrier'
+        ? Boolean(object.active) && Math.abs(relativeZ) < 0.7 && obbIntersectsObb(playerBox, createLaserBarrierCollisionBox(object, getLaserBarrierState(object.age, object.phaseOffset)))
+        : Math.abs(relativeZ) < 5.5 && obbIntersectsObb(playerBox, createObstacleBox(object));
     if (collision) {
       resolveObstacle(obstacleSystem, object.id, 'collided');
-      const impact = applyDamage(gameplayState, object.type === 'rotating-gate' ? 28 : (object.fast ? 38 : 32));
-      if (impact.applied > 0) announceEvent((object.type === 'rotating-gate' ? 'GATE IMPACT' : 'DATA IMPACT') + ' · −' + impact.applied + '%', 'danger');
+      const damage = object.type === 'rotating-gate' ? 28 : object.type === 'laser-barrier' ? 24 : (object.fast ? 38 : 32);
+      const impact = applyDamage(gameplayState, damage);
+      const impactLabel = object.type === 'rotating-gate' ? 'GATE IMPACT' : object.type === 'laser-barrier' ? 'LASER STRIKE' : 'DATA IMPACT';
+      if (impact.applied > 0) announceEvent(impactLabel + ' · −' + impact.applied + '%', 'danger');
       if (impact.destroyed) {
-        finish('destroyed', object.type === 'rotating-gate' ? 'The rotating data gate shattered the envelope.' : 'An incoming data packet shattered the envelope.');
+        const detail = object.type === 'rotating-gate' ? 'The rotating data gate shattered the envelope.' : object.type === 'laser-barrier' ? 'An active laser barrier burned through the envelope.' : 'An incoming data packet shattered the envelope.';
+        finish('destroyed', detail);
         return;
       }
       continue;
@@ -963,6 +1018,17 @@ function update(dt) {
         const reward = awardComboReward(gameplayState, 110, 'gate-clear');
         score += reward.points;
         announceEvent('GATE CLEARED +' + reward.points + ' · ×' + reward.multiplier.toFixed(1), 'gold');
+      }
+      continue;
+    }
+
+    if (object.type === 'laser-barrier') {
+      if (!object.passed && relativeZ < -0.7) {
+        object.passed = true;
+        resolveObstacle(obstacleSystem, object.id, 'cleared');
+        const reward = awardComboReward(gameplayState, 90, 'laser-clear');
+        score += reward.points;
+        announceEvent('LASER CLEARED +' + reward.points + ' · ×' + reward.multiplier.toFixed(1), 'gold');
       }
       continue;
     }
