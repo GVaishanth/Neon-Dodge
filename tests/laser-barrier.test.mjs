@@ -1,0 +1,12 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { ENVELOPE_HALF_SIZE, obbIntersectsObb } from '../collision.mjs';
+import { LASER_BARRIER_DIMENSIONS, getLaserBarrierState, createLaserBarrierCollisionBox } from '../laser-barrier.mjs';
+function envelope(y = 0, z = 0) { return { center: { x: 0, y, z }, halfSize: ENVELOPE_HALF_SIZE, axes: [{ x: 1, y: 0, z: 0 }, { x: 0, y: 1, z: 0 }, { x: 0, y: 0, z: 1 }] }; }
+test('laser barrier starts active and reports remaining phase time', () => { const s=getLaserBarrierState(0,0); assert.equal(s.active,true); assert.equal(s.phase,0); assert.equal(s.timeToToggle,LASER_BARRIER_DIMENSIONS.activeDuration); });
+test('laser barrier exposes a safe window and repeats deterministically', () => { const s=getLaserBarrierState(LASER_BARRIER_DIMENSIONS.activeDuration+0.1,0); assert.equal(s.active,false); assert.ok(s.timeToToggle>0); assert.equal(getLaserBarrierState(LASER_BARRIER_DIMENSIONS.period,0).active,true); });
+test('phase offset can place an encounter in its safe window', () => { assert.equal(getLaserBarrierState(0,LASER_BARRIER_DIMENSIONS.activeDuration+0.25).active,false); });
+test('beam moves vertically within its configured travel envelope', () => { const a=Array.from({length:80},(_,i)=>getLaserBarrierState(i*0.1,0).beamY); assert.ok(Math.max(...a)<=LASER_BARRIER_DIMENSIONS.verticalAmplitude); assert.ok(Math.min(...a)>=-LASER_BARRIER_DIMENSIONS.verticalAmplitude); assert.ok(Math.max(...a)-Math.min(...a)>0.8); });
+test('collision volume follows visible beam position and dimensions', () => { const b=createLaserBarrierCollisionBox({x:0.2,y:-0.1,z:12},{beamY:0.35}); assert.deepEqual(b.center,{x:0.2,y:0.25,z:12}); assert.equal(b.halfSize.x,LASER_BARRIER_DIMENSIONS.width/2); assert.equal(b.halfSize.y,LASER_BARRIER_DIMENSIONS.thickness/2); assert.equal(b.halfSize.z,LASER_BARRIER_DIMENSIONS.depth/2); });
+test('active beam collides at its position but preserves upper and lower routes', () => { const b=createLaserBarrierCollisionBox({}, {beamY:0}); assert.equal(obbIntersectsObb(envelope(0),b),true); assert.equal(obbIntersectsObb(envelope(1.35),b),false); assert.equal(obbIntersectsObb(envelope(-1.35),b),false); });
+test('invalid timing and collision dimensions are rejected', () => { assert.throws(()=>getLaserBarrierState(-1,0),RangeError); assert.throws(()=>getLaserBarrierState(1,0,{...LASER_BARRIER_DIMENSIONS,period:0}),RangeError); assert.throws(()=>createLaserBarrierCollisionBox({}, {beamY:Number.NaN}),RangeError); });
