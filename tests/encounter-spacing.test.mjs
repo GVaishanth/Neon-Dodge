@@ -18,13 +18,13 @@ test('all set-piece families have explicit, progressively stricter spacing', () 
 test('encounter spacing is symmetric and uses the stricter family requirement', () => {
   const gateFirst = makeSystem();
   add(gateFirst, 100, 'rotating-gate');
-  const wallCheck = canSpawnEncounter(gateFirst, 137, 'closing-wall');
+  const wallCheck = canSpawnEncounter(gateFirst, 138, 'closing-wall');
   assert.equal(wallCheck.allowed, true);
   assert.equal(wallCheck.requiredSpacing, 38);
 
   const wallFirst = makeSystem();
   add(wallFirst, 100, 'closing-wall');
-  const gateCheck = canSpawnEncounter(wallFirst, 137, 'rotating-gate');
+  const gateCheck = canSpawnEncounter(wallFirst, 138, 'rotating-gate');
   assert.equal(gateCheck.allowed, true);
   assert.equal(gateCheck.requiredSpacing, 38);
 
@@ -36,7 +36,7 @@ test('mixed encounter checks report the nearest blocking active hazard', () => {
   const system = makeSystem();
   add(system, 60, 'rotating-gate');
   const nearest = add(system, 91, 'laser-barrier');
-  add(system, 130, 'closing-wall');
+  add(system, 160, 'closing-wall');
   const result = canSpawnEncounter(system, 115, 'rotating-gate');
   assert.equal(result.allowed, false);
   assert.equal(result.blockingObstacle, nearest);
