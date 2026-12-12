@@ -831,7 +831,7 @@ function updateTrafficWarning() {
     warning.textContent = (laser.active ? 'LASER ACTIVE · MOVE ' + escape : 'LASER OFF · SAFE WINDOW') + ' · ' + Math.round(nearestDistance) + 'm';
   } else if (nearest.type === 'rotating-turbine') {
     const gap = Math.round((((nearest.angle + Math.PI / 3) % (Math.PI * 2)) * 180 / Math.PI + 360) % 360);
-    warning.textContent = 'ROTATING TURBINE · ALIGN WITH OPEN SECTOR · ' + Math.round(nearestDistance) + 'm';
+    warning.textContent = 'ROTATING TURBINE · OPEN SECTOR ' + gap + '° · ' + Math.round(nearestDistance) + 'm';
   } else {
     warning.textContent = 'INCOMING DATA · ' + direction + ' · ' + Math.round(nearestDistance) + 'm';
   }
@@ -970,6 +970,7 @@ function update(dt) {
   tickObstacleSystem(obstacleSystem, dt, object => {
     if (object.type !== 'laser-barrier') object.angle += object.angleSpeed * dt;
     if (object.rotor) object.rotor.rotation.z = object.angle;
+    if (object.type === 'rotating-turbine' && object.collider) object.collider.rotation.z = object.angle;
     if (object.type === 'laser-barrier') {
       const laser = getLaserBarrierState(object.age, object.phaseOffset);
       object.active = laser.active;
