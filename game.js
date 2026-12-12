@@ -33,6 +33,7 @@ import { ROTATING_GATE_DIMENSIONS, createRotatingGateCollisionBoxes } from './ro
 import { LASER_BARRIER_DIMENSIONS, getLaserBarrierState, createLaserBarrierCollisionBox } from './laser-barrier.mjs';
 import { ROTATING_TURBINE_DIMENSIONS, createRotatingTurbineCollisionBoxes } from './rotating-turbine.mjs';
 import { CLOSING_WALL_DIMENSIONS, getClosingWallState, createClosingWallCollisionBoxes } from './closing-wall.mjs';
+import { canSpawnEncounter } from './encounter-spacing.mjs';
 
 const root = document.querySelector('#game');
 const $ = id => document.getElementById(id);
@@ -1074,28 +1075,28 @@ function update(dt) {
   gateSpawn -= dt;
   if (gateSpawn <= 0) {
     const gateZ = player.z + rand(128, 146);
-    const hasNearbyEncounter = objects.some(object => object.status === 'active' && Math.abs(object.z - gateZ) < 26);
+    const hasNearbyEncounter = !canSpawnEncounter(obstacleSystem, gateZ, 'rotating-gate').allowed;
     if (!hasNearbyEncounter) makeRotatingGate(gateZ);
     gateSpawn = hasNearbyEncounter ? 3.5 : rand(14, 18);
   }
   laserSpawn -= dt;
   if (laserSpawn <= 0) {
     const laserZ = player.z + rand(124, 148);
-    const hasNearbyEncounter = objects.some(object => object.status === 'active' && Math.abs(object.z - laserZ) < 30);
+    const hasNearbyEncounter = !canSpawnEncounter(obstacleSystem, laserZ, 'laser-barrier').allowed;
     if (!hasNearbyEncounter) makeLaserBarrier(laserZ);
     laserSpawn = hasNearbyEncounter ? 4.0 : rand(15, 19);
   }
   turbineSpawn -= dt;
   if (turbineSpawn <= 0) {
     const turbineZ = player.z + rand(132, 154);
-    const hasNearbyEncounter = objects.some(object => object.status === 'active' && Math.abs(object.z - turbineZ) < 34);
+    const hasNearbyEncounter = !canSpawnEncounter(obstacleSystem, turbineZ, 'rotating-turbine').allowed;
     if (!hasNearbyEncounter) makeRotatingTurbine(turbineZ);
     turbineSpawn = hasNearbyEncounter ? 4.5 : rand(19, 24);
   }
   closingWallSpawn -= dt;
   if (closingWallSpawn <= 0) {
     const wallZ = player.z + rand(136, 158);
-    const hasNearbyEncounter = objects.some(object => object.status === 'active' && Math.abs(object.z - wallZ) < 38);
+    const hasNearbyEncounter = !canSpawnEncounter(obstacleSystem, wallZ, 'closing-wall').allowed;
     if (!hasNearbyEncounter) makeClosingWall(wallZ);
     closingWallSpawn = hasNearbyEncounter ? 5.0 : rand(23, 29);
   }
