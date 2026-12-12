@@ -1,5 +1,5 @@
 export const CLOSING_WALL_DIMENSIONS = Object.freeze({
-  width: 9.6,
+  width: 10.6,
   panelHeight: 3.0,
   depth: 0.56,
   maxOpeningHeight: 7.4,

@@ -639,6 +639,7 @@ function makeClosingWall(z) {
     color: 0x88ffb7, transparent: true, opacity: 0.96, depthTest: false
   });
   const panels = [];
+  const panelEdges = [];
   for (let index = 0; index < 2; index += 1) {
     const panel = new THREE.Mesh(panelGeometry, panelMaterial);
     panel.position.y = index === 0 ? 1 : -1;
@@ -647,14 +648,15 @@ function makeClosingWall(z) {
     const edge = new THREE.LineSegments(new THREE.EdgesGeometry(panelGeometry), edgeMaterial);
     edge.position.copy(panel.position);
     group.add(edge);
+    panelEdges.push(edge);
     const hitbox = new THREE.LineSegments(new THREE.EdgesGeometry(panelGeometry), hitboxMaterial);
     hitbox.position.copy(panel.position);
     collider.add(hitbox);
   }
   group.add(collider);
   const wall = {
-    group, collider, panels, z,
-    x: 0, y: 0,
+    group, collider, panels, panelEdges, z,
+    x: 0, y: 0, openHeight: CLOSING_WALL_DIMENSIONS.maxOpeningHeight,
     phaseOffset: rand(0, dimensions.cycleDuration),
     passed: false
   };
@@ -1043,6 +1045,8 @@ function update(dt) {
       const panelOffset = wall.openHeight / 2 + CLOSING_WALL_DIMENSIONS.panelHeight / 2;
       object.panels[0].position.y = panelOffset;
       object.panels[1].position.y = -panelOffset;
+      object.panelEdges[0].position.y = panelOffset;
+      object.panelEdges[1].position.y = -panelOffset;
       object.collider.children[0].position.y = panelOffset;
       object.collider.children[1].position.y = -panelOffset;
       const tint = wall.status === 'closed' || wall.status === 'closing' ? 0xff4bd8 : 0x24dfff;
