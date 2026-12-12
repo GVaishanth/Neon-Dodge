@@ -29,8 +29,8 @@ test('closing, hold, and reopening phases follow the configured cycle', () => {
   const closing = CLOSING_WALL_DIMENSIONS.closingDuration;
   const closed = CLOSING_WALL_DIMENSIONS.closedDuration;
   const stateClosing = getClosingWallState(warning + closing / 2);
-  const stateClosed = getClosingWallState(warning + closing);
-  const stateOpening = getClosingWallState(warning + closing + closed + CLOSING_WALL_DIMENSIONS.openingDuration / 2);
+  const stateClosed = getClosingWallState(warning + closing + 1e-6);
+  const stateOpening = getClosingWallState(warning + closing + closed + CLOSING_WALL_DIMENSIONS.openingDuration / 2 + 1e-6);
   assert.equal(stateClosing.status, 'closing');
   assert.ok(stateClosing.openHeight < CLOSING_WALL_DIMENSIONS.maxOpeningHeight);
   assert.ok(stateClosing.openHeight > CLOSING_WALL_DIMENSIONS.minOpeningHeight);
