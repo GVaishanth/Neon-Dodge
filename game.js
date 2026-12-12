@@ -31,6 +31,7 @@ import {
 } from './obstacle-system.mjs';
 import { ROTATING_GATE_DIMENSIONS, createRotatingGateCollisionBoxes } from './rotating-gate.mjs';
 import { LASER_BARRIER_DIMENSIONS, getLaserBarrierState, createLaserBarrierCollisionBox } from './laser-barrier.mjs';
+import { ROTATING_TURBINE_DIMENSIONS, createRotatingTurbineCollisionBoxes } from './rotating-turbine.mjs';
 
 const root = document.querySelector('#game');
 const $ = id => document.getElementById(id);
@@ -420,6 +421,7 @@ let elapsed = 0;
 let spawn = 0;
 let gateSpawn = 0;
 let laserSpawn = 0;
+let turbineSpawn = 0;
 let coreSpawn = 0;
 let hitboxDebug = false;
 let hitboxBeforeFirstPerson = false;
@@ -559,6 +561,68 @@ function makeLaserBarrier(z) {
   scene.add(group);
 }
 
+function makeRotatingTurbine(z) {
+  const dimensions = ROTATING_TURBINE_DIMENSIONS;
+  const group = new THREE.Group();
+  const rotor = new THREE.Group();
+  const collider = new THREE.Group();
+  const bladeGeometry = new THREE.BoxGeometry(dimensions.bladeLength, dimensions.bladeWidth, dimensions.depth);
+  const bladeMaterial = new THREE.MeshStandardMaterial({
+    color: 0x16465e, emissive: 0x28dfff, emissiveIntensity: 1.8,
+    metalness: 0.72, roughness: 0.24
+  });
+  const bladeEdgeMaterial = new THREE.LineBasicMaterial({ color: 0x9af8ff });
+  const hitboxMaterial = new THREE.LineBasicMaterial({
+    color: 0x88ffb7, transparent: true, opacity: 0.96, depthTest: false
+  });
+  const bladeCenter = dimensions.hubRadius + dimensions.bladeLength / 2;
+  for (let index = 0; index < 3; index += 1) {
+    const angle = index * Math.PI * 2 / 3;
+    const blade = new THREE.Mesh(bladeGeometry, bladeMaterial);
+    blade.position.x = bladeCenter;
+    blade.rotation.z = angle;
+    rotor.add(blade);
+    const edge = new THREE.LineSegments(new THREE.EdgesGeometry(bladeGeometry), bladeEdgeMaterial);
+    edge.position.copy(blade.position);
+    edge.rotation.z = angle;
+    rotor.add(edge);
+    const hitbox = new THREE.LineSegments(new THREE.EdgesGeometry(bladeGeometry), hitboxMaterial);
+    hitbox.position.copy(blade.position);
+    hitbox.rotation.z = angle;
+    collider.add(hitbox);
+  }
+  const hub = new THREE.Mesh(
+    new THREE.CylinderGeometry(dimensions.hubRadius, dimensions.hubRadius, dimensions.depth, 20),
+    new THREE.MeshStandardMaterial({ color: 0x54254f, emissive: 0xff4bd8, emissiveIntensity: 1.55, metalness: 0.7, roughness: 0.25 })
+  );
+  hub.rotation.x = Math.PI / 2;
+  rotor.add(hub);
+  const hubRing = new THREE.Mesh(
+    new THREE.TorusGeometry(dimensions.hubRadius * 0.72, 0.045, 8, 28),
+    new THREE.MeshBasicMaterial({ color: 0xff7bdf, toneMapped: false })
+  );
+  rotor.add(hubRing);
+  const hubHitbox = new THREE.LineSegments(
+    new THREE.EdgesGeometry(new THREE.BoxGeometry(dimensions.hubRadius * 2, dimensions.hubRadius * 2, dimensions.depth)),
+    hitboxMaterial
+  );
+  collider.add(hubHitbox);
+  const turbine = {
+    group, rotor, collider,
+    x: rand(-0.35, 0.35), y: rand(-0.3, 0.3), z,
+    angle: rand(-Math.PI, Math.PI),
+    angleSpeed: rand(0.42, 0.68) * (Math.random() < 0.5 ? -1 : 1),
+    passed: false
+  };
+  rotor.rotation.z = turbine.angle;
+  collider.visible = hitboxDebug;
+  const frame = frameAt(Math.min(LINK_LENGTH - 8, z));
+  group.position.copy(frame.p).addScaledVector(frame.right, turbine.x).addScaledVector(frame.up, turbine.y);
+  group.quaternion.copy(tunnelRotation(frame));
+  registerObstacle(obstacleSystem, turbine, 'rotating-turbine');
+  scene.add(group);
+}
+
 function makeCore(z) {
   const group = new THREE.Group();
   const crystal = new THREE.Mesh(
@@ -668,6 +732,7 @@ function start() {
   spawn = 0.65;
   gateSpawn = 7.5;
   laserSpawn = 10.5;
+  turbineSpawn = 15.5;
   coreSpawn = 2.5;
   gameplayState = createGameplayState();
   eventUntil = 0;
@@ -764,6 +829,9 @@ function updateTrafficWarning() {
     const laser = getLaserBarrierState(nearest.age, nearest.phaseOffset);
     const escape = nearest.y + laser.beamY < player.y ? 'ABOVE' : 'BELOW';
     warning.textContent = (laser.active ? 'LASER ACTIVE · MOVE ' + escape : 'LASER OFF · SAFE WINDOW') + ' · ' + Math.round(nearestDistance) + 'm';
+  } else if (nearest.type === 'rotating-turbine') {
+    const gap = Math.round((((nearest.angle + Math.PI / 3) % (Math.PI * 2)) * 180 / Math.PI + 360) % 360);
+    warning.textContent = 'ROTATING TURBINE · ALIGN WITH OPEN SECTOR · ' + Math.round(nearestDistance) + 'm';
   } else {
     warning.textContent = 'INCOMING DATA · ' + direction + ' · ' + Math.round(nearestDistance) + 'm';
   }
@@ -944,6 +1012,13 @@ function update(dt) {
     if (!hasNearbyEncounter) makeLaserBarrier(laserZ);
     laserSpawn = hasNearbyEncounter ? 4.0 : rand(15, 19);
   }
+  turbineSpawn -= dt;
+  if (turbineSpawn <= 0) {
+    const turbineZ = player.z + rand(132, 154);
+    const hasNearbyEncounter = objects.some(object => object.status === 'active' && Math.abs(object.z - turbineZ) < 34);
+    if (!hasNearbyEncounter) makeRotatingTurbine(turbineZ);
+    turbineSpawn = hasNearbyEncounter ? 4.5 : rand(19, 24);
+  }
   coreSpawn -= dt;
   if (coreSpawn <= 0) {
     makeCore(player.z + rand(72, 104));
@@ -996,15 +1071,17 @@ function update(dt) {
       ? Math.abs(relativeZ) < 0.7 && createRotatingGateCollisionBoxes(object).some(bar => obbIntersectsObb(playerBox, bar))
       : object.type === 'laser-barrier'
         ? Boolean(object.active) && Math.abs(relativeZ) < 0.7 && obbIntersectsObb(playerBox, createLaserBarrierCollisionBox(object, getLaserBarrierState(object.age, object.phaseOffset)))
-        : Math.abs(relativeZ) < 5.5 && obbIntersectsObb(playerBox, createObstacleBox(object));
+        : object.type === 'rotating-turbine'
+          ? Math.abs(relativeZ) < 0.7 && createRotatingTurbineCollisionBoxes(object).some(blade => obbIntersectsObb(playerBox, blade))
+          : Math.abs(relativeZ) < 5.5 && obbIntersectsObb(playerBox, createObstacleBox(object));
     if (collision) {
       resolveObstacle(obstacleSystem, object.id, 'collided');
-      const damage = object.type === 'rotating-gate' ? 28 : object.type === 'laser-barrier' ? 24 : (object.fast ? 38 : 32);
+      const damage = object.type === 'rotating-gate' ? 28 : object.type === 'laser-barrier' ? 24 : object.type === 'rotating-turbine' ? 30 : (object.fast ? 38 : 32);
       const impact = applyDamage(gameplayState, damage);
-      const impactLabel = object.type === 'rotating-gate' ? 'GATE IMPACT' : object.type === 'laser-barrier' ? 'LASER STRIKE' : 'DATA IMPACT';
+      const impactLabel = object.type === 'rotating-gate' ? 'GATE IMPACT' : object.type === 'laser-barrier' ? 'LASER STRIKE' : object.type === 'rotating-turbine' ? 'TURBINE STRIKE' : 'DATA IMPACT';
       if (impact.applied > 0) announceEvent(impactLabel + ' · −' + impact.applied + '%', 'danger');
       if (impact.destroyed) {
-        const detail = object.type === 'rotating-gate' ? 'The rotating data gate shattered the envelope.' : object.type === 'laser-barrier' ? 'An active laser barrier burned through the envelope.' : 'An incoming data packet shattered the envelope.';
+        const detail = object.type === 'rotating-gate' ? 'The rotating data gate shattered the envelope.' : object.type === 'laser-barrier' ? 'An active laser barrier burned through the envelope.' : object.type === 'rotating-turbine' ? 'A rotating turbine blade shattered the envelope.' : 'An incoming data packet shattered the envelope.';
         finish('destroyed', detail);
         return;
       }
@@ -1029,6 +1106,17 @@ function update(dt) {
         const reward = awardComboReward(gameplayState, 90, 'laser-clear');
         score += reward.points;
         announceEvent('LASER CLEARED +' + reward.points + ' · ×' + reward.multiplier.toFixed(1), 'gold');
+      }
+      continue;
+    }
+
+    if (object.type === 'rotating-turbine') {
+      if (!object.passed && relativeZ < -0.7) {
+        object.passed = true;
+        resolveObstacle(obstacleSystem, object.id, 'cleared');
+        const reward = awardComboReward(gameplayState, 125, 'turbine-clear');
+        score += reward.points;
+        announceEvent('TURBINE CLEARED +' + reward.points + ' · ×' + reward.multiplier.toFixed(1), 'gold');
       }
       continue;
     }
