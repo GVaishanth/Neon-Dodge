@@ -43,7 +43,8 @@ test('the three blades remain evenly spaced at 120-degree intervals', () => {
   const boxes = createRotatingTurbineCollisionBoxes({ angle: 0.37 });
   const angles = boxes.slice(1).map(box => Math.atan2(box.axes[0].y, box.axes[0].x));
   for (let index = 1; index < angles.length; index += 1) {
-    assert.ok(Math.abs((angles[index] - angles[index - 1]) - Math.PI * 2 / 3) < 1e-9);
+    const spacing = (angles[index] - angles[index - 1] + Math.PI * 2) % (Math.PI * 2);
+    assert.ok(Math.abs(spacing - Math.PI * 2 / 3) < 1e-9);
   }
 });
 
