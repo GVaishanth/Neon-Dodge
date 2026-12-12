@@ -32,6 +32,7 @@ import {
 import { ROTATING_GATE_DIMENSIONS, createRotatingGateCollisionBoxes } from './rotating-gate.mjs';
 import { LASER_BARRIER_DIMENSIONS, getLaserBarrierState, createLaserBarrierCollisionBox } from './laser-barrier.mjs';
 import { ROTATING_TURBINE_DIMENSIONS, createRotatingTurbineCollisionBoxes } from './rotating-turbine.mjs';
+import { CLOSING_WALL_DIMENSIONS, getClosingWallState, createClosingWallCollisionBoxes } from './closing-wall.mjs';
 
 const root = document.querySelector('#game');
 const $ = id => document.getElementById(id);
@@ -422,6 +423,7 @@ let spawn = 0;
 let gateSpawn = 0;
 let laserSpawn = 0;
 let turbineSpawn = 0;
+let closingWallSpawn = 0;
 let coreSpawn = 0;
 let hitboxDebug = false;
 let hitboxBeforeFirstPerson = false;
@@ -623,6 +625,53 @@ function makeRotatingTurbine(z) {
   scene.add(group);
 }
 
+function makeClosingWall(z) {
+  const dimensions = CLOSING_WALL_DIMENSIONS;
+  const group = new THREE.Group();
+  const collider = new THREE.Group();
+  const panelGeometry = new THREE.BoxGeometry(dimensions.width, dimensions.panelHeight, dimensions.depth);
+  const panelMaterial = new THREE.MeshStandardMaterial({
+    color: 0x243b59, emissive: 0x087d9c, emissiveIntensity: 1.15,
+    metalness: 0.76, roughness: 0.28
+  });
+  const edgeMaterial = new THREE.LineBasicMaterial({ color: 0x67efff });
+  const hitboxMaterial = new THREE.LineBasicMaterial({
+    color: 0x88ffb7, transparent: true, opacity: 0.96, depthTest: false
+  });
+  const panels = [];
+  for (let index = 0; index < 2; index += 1) {
+    const panel = new THREE.Mesh(panelGeometry, panelMaterial);
+    panel.position.y = index === 0 ? 1 : -1;
+    group.add(panel);
+    panels.push(panel);
+    const edge = new THREE.LineSegments(new THREE.EdgesGeometry(panelGeometry), edgeMaterial);
+    edge.position.copy(panel.position);
+    group.add(edge);
+    const hitbox = new THREE.LineSegments(new THREE.EdgesGeometry(panelGeometry), hitboxMaterial);
+    hitbox.position.copy(panel.position);
+    collider.add(hitbox);
+  }
+  group.add(collider);
+  const wall = {
+    group, collider, panels, z,
+    x: 0, y: 0,
+    phaseOffset: rand(0, dimensions.cycleDuration),
+    passed: false
+  };
+  const initial = getClosingWallState(0, wall.phaseOffset);
+  const panelOffset = initial.openHeight / 2 + dimensions.panelHeight / 2;
+  panels[0].position.y = panelOffset;
+  panels[1].position.y = -panelOffset;
+  collider.children[0].position.y = panelOffset;
+  collider.children[1].position.y = -panelOffset;
+  collider.visible = hitboxDebug;
+  const frame = frameAt(Math.min(LINK_LENGTH - 8, z));
+  group.position.copy(frame.p).addScaledVector(frame.right, wall.x).addScaledVector(frame.up, wall.y);
+  group.quaternion.copy(tunnelRotation(frame));
+  registerObstacle(obstacleSystem, wall, 'closing-wall');
+  scene.add(group);
+}
+
 function makeCore(z) {
   const group = new THREE.Group();
   const crystal = new THREE.Mesh(
@@ -733,6 +782,7 @@ function start() {
   gateSpawn = 7.5;
   laserSpawn = 10.5;
   turbineSpawn = 15.5;
+  closingWallSpawn = 21.0;
   coreSpawn = 2.5;
   gameplayState = createGameplayState();
   eventUntil = 0;
@@ -832,6 +882,13 @@ function updateTrafficWarning() {
   } else if (nearest.type === 'rotating-turbine') {
     const gap = Math.round((((nearest.angle + Math.PI / 3) % (Math.PI * 2)) * 180 / Math.PI + 360) % 360);
     warning.textContent = 'ROTATING TURBINE · OPEN SECTOR ' + gap + '° · ' + Math.round(nearestDistance) + 'm';
+  } else if (nearest.type === 'closing-wall') {
+    const wall = getClosingWallState(nearest.age, nearest.phaseOffset);
+    const phaseLabel = wall.status === 'warning' ? 'CLOSING SOON' :
+      wall.status === 'closing' ? 'CLOSING' :
+      wall.status === 'closed' ? 'NARROW OPENING' :
+      wall.status === 'opening' ? 'OPENING' : 'OPEN';
+    warning.textContent = 'CLOSING WALL · ' + phaseLabel + ' · ' + wall.openHeight.toFixed(1) + 'm GAP · ' + Math.round(nearestDistance) + 'm';
   } else {
     warning.textContent = 'INCOMING DATA · ' + direction + ' · ' + Math.round(nearestDistance) + 'm';
   }
@@ -980,6 +1037,17 @@ function update(dt) {
       object.beam.material.color.setHex(laser.active ? 0xff3d75 : 0x4b7186);
       object.glow.visible = laser.active;
     }
+    if (object.type === 'closing-wall') {
+      const wall = getClosingWallState(object.age, object.phaseOffset);
+      object.openHeight = wall.openHeight;
+      const panelOffset = wall.openHeight / 2 + CLOSING_WALL_DIMENSIONS.panelHeight / 2;
+      object.panels[0].position.y = panelOffset;
+      object.panels[1].position.y = -panelOffset;
+      object.collider.children[0].position.y = panelOffset;
+      object.collider.children[1].position.y = -panelOffset;
+      const tint = wall.status === 'closed' || wall.status === 'closing' ? 0xff4bd8 : 0x24dfff;
+      object.panels.forEach(panel => panel.material.emissive.setHex(tint));
+    }
   });
   const difficulty = 1 + elapsed / 55;
   const travel = FORWARD_SPEED + Math.min(7, elapsed * 0.055);
@@ -1019,6 +1087,13 @@ function update(dt) {
     const hasNearbyEncounter = objects.some(object => object.status === 'active' && Math.abs(object.z - turbineZ) < 34);
     if (!hasNearbyEncounter) makeRotatingTurbine(turbineZ);
     turbineSpawn = hasNearbyEncounter ? 4.5 : rand(19, 24);
+  }
+  closingWallSpawn -= dt;
+  if (closingWallSpawn <= 0) {
+    const wallZ = player.z + rand(136, 158);
+    const hasNearbyEncounter = objects.some(object => object.status === 'active' && Math.abs(object.z - wallZ) < 38);
+    if (!hasNearbyEncounter) makeClosingWall(wallZ);
+    closingWallSpawn = hasNearbyEncounter ? 5.0 : rand(23, 29);
   }
   coreSpawn -= dt;
   if (coreSpawn <= 0) {
@@ -1074,15 +1149,17 @@ function update(dt) {
         ? Boolean(object.active) && Math.abs(relativeZ) < 0.7 && obbIntersectsObb(playerBox, createLaserBarrierCollisionBox(object, getLaserBarrierState(object.age, object.phaseOffset)))
         : object.type === 'rotating-turbine'
           ? Math.abs(relativeZ) < 0.7 && createRotatingTurbineCollisionBoxes(object).some(blade => obbIntersectsObb(playerBox, blade))
-          : Math.abs(relativeZ) < 5.5 && obbIntersectsObb(playerBox, createObstacleBox(object));
+          : object.type === 'closing-wall'
+            ? Math.abs(relativeZ) < 0.7 && createClosingWallCollisionBoxes(object, { openHeight: object.openHeight }).some(panel => obbIntersectsObb(playerBox, panel))
+            : Math.abs(relativeZ) < 5.5 && obbIntersectsObb(playerBox, createObstacleBox(object));
     if (collision) {
       resolveObstacle(obstacleSystem, object.id, 'collided');
-      const damage = object.type === 'rotating-gate' ? 28 : object.type === 'laser-barrier' ? 24 : object.type === 'rotating-turbine' ? 30 : (object.fast ? 38 : 32);
+      const damage = object.type === 'rotating-gate' ? 28 : object.type === 'laser-barrier' ? 24 : object.type === 'rotating-turbine' ? 30 : object.type === 'closing-wall' ? 26 : (object.fast ? 38 : 32);
       const impact = applyDamage(gameplayState, damage);
-      const impactLabel = object.type === 'rotating-gate' ? 'GATE IMPACT' : object.type === 'laser-barrier' ? 'LASER STRIKE' : object.type === 'rotating-turbine' ? 'TURBINE STRIKE' : 'DATA IMPACT';
+      const impactLabel = object.type === 'rotating-gate' ? 'GATE IMPACT' : object.type === 'laser-barrier' ? 'LASER STRIKE' : object.type === 'rotating-turbine' ? 'TURBINE STRIKE' : object.type === 'closing-wall' ? 'WALL COLLISION' : 'DATA IMPACT';
       if (impact.applied > 0) announceEvent(impactLabel + ' · −' + impact.applied + '%', 'danger');
       if (impact.destroyed) {
-        const detail = object.type === 'rotating-gate' ? 'The rotating data gate shattered the envelope.' : object.type === 'laser-barrier' ? 'An active laser barrier burned through the envelope.' : object.type === 'rotating-turbine' ? 'A rotating turbine blade shattered the envelope.' : 'An incoming data packet shattered the envelope.';
+        const detail = object.type === 'rotating-gate' ? 'The rotating data gate shattered the envelope.' : object.type === 'laser-barrier' ? 'An active laser barrier burned through the envelope.' : object.type === 'rotating-turbine' ? 'A rotating turbine blade shattered the envelope.' : object.type === 'closing-wall' ? 'A closing tunnel wall crushed the envelope.' : 'An incoming data packet shattered the envelope.';
         finish('destroyed', detail);
         return;
       }
@@ -1118,6 +1195,17 @@ function update(dt) {
         const reward = awardComboReward(gameplayState, 125, 'turbine-clear');
         score += reward.points;
         announceEvent('TURBINE CLEARED +' + reward.points + ' · ×' + reward.multiplier.toFixed(1), 'gold');
+      }
+      continue;
+    }
+
+    if (object.type === 'closing-wall') {
+      if (!object.passed && relativeZ < -0.7) {
+        object.passed = true;
+        resolveObstacle(obstacleSystem, object.id, 'cleared');
+        const reward = awardComboReward(gameplayState, 135, 'closing-wall-clear');
+        score += reward.points;
+        announceEvent('WALL CLEARED +' + reward.points + ' · ×' + reward.multiplier.toFixed(1), 'gold');
       }
       continue;
     }
