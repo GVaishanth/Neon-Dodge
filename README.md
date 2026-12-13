@@ -1,85 +1,82 @@
-# NEON DODGE // PACKET FLIGHT
+# NEON DODGE
 
-A standalone Three.js browser game about piloting a living data envelope through a twisting fibre-optic Ethernet tunnel. The envelope is the vehicle: the player steers its heading, pitches its nose, and rolls the whole packet while avoiding incoming traffic, keeping clear of the tunnel walls, and collecting data cores.
+A Three.js 3D flight game where you pilot a data packet through a neon Ethernet tunnel, dodge dynamic hazards, and protect your packet's integrity.
 
-## Play online
+**Play:** https://gvaishanth.github.io/Neon-Dodge/
 
-GitHub Pages deployment: <https://gvaishanth.github.io/Neon-Dodge/>
+## Overview
+
+NEON DODGE is a browser-based 3D arcade flight game. You control a steerable data-envelope packet travelling through a fibre-optic Ethernet tunnel. Navigate incoming traffic and set-piece obstacles, avoid scraping the tunnel walls, collect data cores, and build combo rewards while keeping your integrity above zero.
+
+## Features
+
+- **3D packet flight:** Steer heading, pitch, and roll with acceleration, inertia, damping, and self-levelling controls.
+- **First- and third-person views:** Switch camera perspectives during a run.
+- **Integrity and wall scraping:** Integrity starts at 100%. Packet impacts and sustained wall contact cause damage; there is no automatic integrity regeneration.
+- **Combo scoring:** Near misses, data-core collection, and clean obstacle passages build combo rewards, up to a 5× multiplier.
+- **Obstacle encounters:**
+  - Rotating data gates with roll-aligned apertures.
+  - Timed laser barriers with active and safe phases.
+  - Three-blade rotating turbines with a moving open sector.
+  - Paired closing walls that change the available opening.
+- **Encounter scheduling:** A shared spacing policy prevents set-piece encounters from spawning too close together.
+- **Warnings and hitbox debug:** Directional hazard cues and collider outlines help communicate and inspect collision geometry.
+- **Pause and restart:** Pause or resume a run, or restart from the pause overlay.
+- **Touch controls:** On-screen flight controls are available on touchscreens.
+
+## Controls
+
+| Input | Action |
+|---|---|
+| **W / S** | Pitch forward / backward |
+| **A / D** | Steer heading left / right |
+| **Q / E** | Roll clockwise / anticlockwise |
+| **Arrow keys** | Pitch and heading aliases |
+| **V** | Switch first-person / third-person view |
+| **P / Escape** | Pause / resume |
+| **H** | Toggle hitbox outlines in third-person |
+
+On touchscreens, use the on-screen flight keys.
 
 ## Run locally
 
-Open the repository through a small local web server rather than `file://`:
+The project uses browser ES modules. Serve the repository through a local web server rather than opening `index.html` directly with `file://`.
 
 ```bash
 python -m http.server 8000
 ```
 
-Then visit <http://localhost:8000>.
+Open http://localhost:8000 in your browser.
 
-## Flight controls
+## Run tests
 
-| Input | Action |
-|---|---|
-| **W / S** | Pitch the envelope forward / backward |
-| **A / D** | Steer the heading left / right |
-| **Q / E** | Roll clockwise / anticlockwise |
-| **Arrow keys** | Pitch and heading aliases |
-| **V** | Switch between first-person and third-person camera views |
-| **P / Escape** | Pause or resume the current run |
-| **H** or **HITBOXES** | Toggle collider outlines in third-person |
-
-The envelope body and its collision volume are reduced by 10%. First-person view places the camera inside the packet and forces hitbox outlines on; the hitbox toggle is locked in that mode. Returning to third-person restores the previous hitbox setting. Use the large camera switch below the title or press V to change views. The HUD reports the active camera mode. Flight controls use acceleration, inertia, damping, and angular limits. The envelope continues moving through the tunnel while its orientation changes the direction of travel. On touchscreens, use the six on-screen flight keys.
-
-## Gameplay systems
-
-- Envelope integrity begins at 100%. Sustained wall scraping and incoming packet impacts reduce integrity instead of ending the run on the first hit.
-- The **WALL SCRAPE** meter rises while the envelope remains within 0.2 m of a tunnel wall. Scrape damage is applied continuously and accelerates as severity builds; steering clear lets the meter cool back to zero without restoring lost integrity.
-- Wall contact applies a small inward correction. Incoming packet impacts retain their short damage cooldown; continuous wall scraping uses its own time-based damage model.
-- A run ends when integrity reaches zero. The pause overlay can resume the same run or restart it.
-- Close, clean passes by incoming packets award near-miss points. Collecting a data core also advances the combo.
-- Combo rewards increase in steps up to a 5× multiplier. The chain expires after 3.2 seconds without a successful event and resets when damage is taken.
-- The HUD shows integrity, combo multiplier, and a directional warning for the nearest incoming packet.
-
-## Obstacle framework
-
-- Incoming data packets use a renderer-independent lifecycle manager with stable IDs, type tags, active/resolved states, elapsed lifetimes, warning selection, and bounded active capacity.
-- Collision resolution and passed-obstacle cleanup share the same lifecycle path, providing a common foundation for gates, lasers, turbines, and moving barriers.
-- Rotating data gates now spawn as separate encounters. Their aperture rotates around the cable axis, the warning identifies the gate, and Q/E roll aligns the envelope with the opening.
-- Four oriented frame-bar volumes match the visible gate rails. A clean passage awards a gate-clear combo reward; striking a rail damages integrity.
-- Timed laser barriers add a moving horizontal beam with active and safe-window phases. Warnings report the current phase and the safer vertical direction; collision geometry follows the visible beam.
-- A laser strike damages integrity, while clearing the barrier awards a combo reward. Laser encounters are spaced away from nearby active obstacles.
-- Three-blade rotating turbines create moving radial hazards around a central hub. Their blade collision boxes rotate with the visible rotor, warnings call out the open-sector alignment, and a clean passage awards a larger combo reward.
-- Turbine strikes damage integrity; the central hub and all three blades are included in hitbox-debug rendering and collision checks.
-- Closing-wall encounters use paired upper and lower shutters that slide toward a 2.65 m minimum central opening, then retract. Warnings report the phase and current gap; collision boxes follow the visible shutters and a clean passage awards a combo reward.
-- Gate, laser, turbine, and closing-wall encounters use a shared spacing policy. The stricter spacing requirement of either neighboring set-piece applies, so clearance is consistent regardless of spawn order.
-- Mixed-hazard scheduling regression tests cover every encounter family, spacing boundaries, resolved obstacles, and nearest blocking hazards.
-- Rendering and collision geometry remain separated; gate and turbine collision boxes are generated by `rotating-gate.mjs` and `rotating-turbine.mjs`, and `closing-wall.mjs`.
-
-## Environment and collision
-
-- The tunnel uses a dark structural shell, modular curved wall panels, visible panel seams, structural ribs, embedded neon circuit traces, and wall lamps.
-- Tunnel walls are real boundaries. The game checks the oriented envelope's projected extent against the inner tunnel radius.
-- The envelope has a 3D oriented-box collider. Incoming packets use oriented-box collision checks against it.
-- Collectible signal cores use sphere-vs-oriented-box collision checks.
-- Press **H** or tap **HITBOXES** to inspect the envelope, obstacle, and core collision volumes.
-- Collision and flight-control math are isolated in `collision.mjs` and `flight.mjs` and covered by Node's built-in test runner.
-
-Run tests with:
+The automated test suite uses Node.js's built-in test runner:
 
 ```bash
 node --test tests/*.test.mjs
 ```
 
-## Publish with GitHub Pages
+The suite covers flight and collision logic, obstacle behavior, and encounter-spacing rules.
 
-The repository's `.github/workflows/deploy.yml` publishes the root directory to GitHub Pages on each push to `main`. In repository settings, the Pages source must be set to **GitHub Actions**.
+## Technology
 
-## Progress and dependencies
+- JavaScript ES modules
+- Three.js 0.160.0, loaded from jsDelivr through an import map
+- Node.js built-in test runner
+- GitHub Actions for automated checks and GitHub Pages deployment
 
-- Personal best is stored locally in the browser using `localStorage` (`nd-best`). It does not sync between devices.
-- Three.js 0.160.0 is loaded from jsDelivr through an import map, so an internet connection is needed when opening the game.
-- No KUMODeck SDK, keys, cloud saves, or KUMODeck files are included.
+An internet connection is required to load Three.js from jsDelivr.
 
-## Flight handling
+## Deployment
 
-Pitch, heading, and roll use spring-assisted self-levelling. Holding a key applies steering torque; releasing it smoothly returns the envelope toward neutral instead of leaving it drifting toward a wall. Steering angles are bounded, and Q/E roll remains independent from heading.
+The game is published through GitHub Pages. The deployment workflow in `.github/workflows/deploy.yml` publishes the repository root when changes are pushed to `main`. Set the repository's Pages source to **GitHub Actions**.
+
+## Saved progress
+
+Personal-best data is stored locally in the browser using `localStorage` (`nd-best`). It does not sync across devices.
+
+## Project notes
+
+- Collision and flight-control logic are kept separate from rendering.
+- Obstacle collision volumes are designed to follow their visible geometry.
+- The game does not include KUMODeck SDK integration, cloud saves, or KUMODeck files.
