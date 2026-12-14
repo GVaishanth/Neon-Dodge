@@ -73,7 +73,7 @@ python -m http.server 4173
 In another terminal, run:
 
 ```bash
-node --test tests/browser-smoke.test.mjs
+node --test tests/browser-smoke.mjs
 ```
 
 GitHub Actions runs this browser suite alongside the unit tests on pushes and pull requests. The CI browser uses Chromium with SwiftShader; this is a headless smoke check, not a substitute for manual playtesting across real devices and GPUs.
