@@ -50,7 +50,7 @@ Open http://localhost:8000 in your browser.
 
 ## Run tests
 
-The automated test suite uses Node.js's built-in test runner:
+The automated unit and regression suite uses Node.js's built-in test runner:
 
 ```bash
 node --test tests/*.test.mjs
@@ -58,11 +58,32 @@ node --test tests/*.test.mjs
 
 The suite covers flight and collision logic, obstacle behavior, and encounter-spacing rules.
 
+### Browser QA
+
+The Chromium smoke suite checks that the WebGL 2 game starts, camera and hitbox controls respond, pause/resume/restart work, and the mobile layout exposes all six flight controls. It also fails on uncaught browser JavaScript errors.
+
+To run it locally, install Playwright and its Chromium browser:
+
+```bash
+npm install --no-save --package-lock=false playwright@1.56.1
+./node_modules/.bin/playwright install chromium
+python -m http.server 4173
+```
+
+In another terminal, run:
+
+```bash
+node --test tests/browser-smoke.mjs
+```
+
+GitHub Actions runs this browser suite alongside the unit tests on pushes and pull requests. The CI browser uses Chromium with SwiftShader; this is a headless smoke check, not a substitute for manual playtesting across real devices and GPUs.
+
 ## Technology
 
 - JavaScript ES modules
 - Three.js 0.160.0, loaded from jsDelivr through an import map
 - Node.js built-in test runner
+- Playwright with Chromium for browser smoke tests
 - GitHub Actions for automated checks and GitHub Pages deployment
 
 An internet connection is required to load Three.js from jsDelivr.
