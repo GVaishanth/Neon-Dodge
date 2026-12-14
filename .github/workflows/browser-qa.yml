@@ -48,7 +48,7 @@ jobs:
           exit 1
 
       - name: Run browser gameplay smoke tests
-        run: node --test tests/browser-smoke.test.mjs
+        run: node --test tests/browser-smoke.mjs
 
       - name: Stop local game server
         if: always()
