@@ -49,6 +49,8 @@ test('game loads, renders, and supports the core run controls', async () => {
 
     const overlay = page.locator('#overlay');
     assert.equal(await overlay.isVisible(), true, 'start overlay should be visible before a run');
+    assert.equal(await page.locator('#progressionTier').textContent(), 'HANDSHAKE');
+    assert.equal(await page.locator('#distance').textContent(), '0.01 KM');
 
     const firstPerson = page.locator('[data-view="first"]');
     const thirdPerson = page.locator('[data-view="third"]');
@@ -70,6 +72,9 @@ test('game loads, renders, and supports the core run controls', async () => {
 
     await page.locator('#start').click();
     await overlay.waitFor({ state: 'hidden' });
+    await page.waitForTimeout(250);
+    assert.equal(await page.locator('#progressionTier').textContent(), 'HANDSHAKE');
+    assert.match(await page.locator('#distance').textContent(), /0\.0[1-9] KM/);
     assert.equal(await page.locator('#pauseToggle').isDisabled(), false, 'pause should be enabled during a run');
 
     await page.locator('#pauseToggle').click();

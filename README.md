@@ -20,6 +20,7 @@ NEON DODGE is a browser-based 3D arcade flight game. You control a steerable dat
   - Three-blade rotating turbines with a moving open sector.
   - Paired closing walls that change the available opening.
 - **Encounter scheduling:** A shared spacing policy prevents set-piece encounters from spawning too close together.
+- **Distance-based progression:** Five link tiers increase flight speed and hazard spawn pressure as the packet advances toward the 6 km destination.
 - **Warnings and hitbox debug:** Directional hazard cues and collider outlines help communicate and inspect collision geometry.
 - **Pause and restart:** Pause or resume a run, or restart from the pause overlay.
 - **Touch controls:** On-screen flight controls are available on touchscreens.
@@ -37,6 +38,10 @@ NEON DODGE is a browser-based 3D arcade flight game. You control a steerable dat
 | **H** | Toggle hitbox outlines in third-person |
 
 On touchscreens, use the on-screen flight keys.
+
+## Distance progression
+
+The 6 km link is divided into five 1.2 km tiers: **HANDSHAKE** (0–1.2 km), **ROUTING** (1.2–2.4 km), **TRAFFIC** (2.4–3.6 km), **OVERDRIVE** (3.6–4.8 km), and **CORE LINK** (4.8–6.0 km). Flight speed and packet/set-piece hazard spawn pressure ramp continuously within each tier, with a tier notification at each boundary. The HUD shows the current tier, within-tier progress, and total link distance. Core reward frequency is unchanged.
 
 ## Run locally
 

@@ -34,6 +34,7 @@ import { LASER_BARRIER_DIMENSIONS, getLaserBarrierState, createLaserBarrierColli
 import { ROTATING_TURBINE_DIMENSIONS, createRotatingTurbineCollisionBoxes } from './rotating-turbine.mjs';
 import { CLOSING_WALL_DIMENSIONS, getClosingWallState, createClosingWallCollisionBoxes } from './closing-wall.mjs';
 import { canSpawnEncounter } from './encounter-spacing.mjs';
+import { getProgressionState } from './progression.mjs';
 
 const root = document.querySelector('#game');
 const $ = id => document.getElementById(id);
@@ -297,8 +298,7 @@ function buildEnvelope() {
   const height = ENVELOPE_BASE_HALF_SIZE.y * 2;
   const depth = ENVELOPE_BASE_HALF_SIZE.z * 2;
   const bodyGeometry = new THREE.ExtrudeGeometry(makeRoundedRectangle(width, height, 0.15), {
-    depth, bevelEnabled: true, bevelSegments: 3, steps: 1,
-    bevelSize: 0.045, bevelThickness: 0.035, curveSegments: 10
+    depth, bevelEnabled: true, bevelSegments: 3, steps: 1,    bevelSize: 0.045, bevelThickness: 0.035, curveSegments: 10
   });
   bodyGeometry.translate(0, 0, -depth / 2);
   const body = new THREE.Mesh(bodyGeometry, new THREE.MeshStandardMaterial({
@@ -420,6 +420,7 @@ let best = Number(localStorage.getItem('nd-best') || 0);
 let running = false;
 let last = 0;
 let elapsed = 0;
+let lastTierIndex = 0;
 let spawn = 0;
 let gateSpawn = 0;
 let laserSpawn = 0;
@@ -597,8 +598,7 @@ function makeRotatingTurbine(z) {
   const hub = new THREE.Mesh(
     new THREE.CylinderGeometry(dimensions.hubRadius, dimensions.hubRadius, dimensions.depth, 20),
     new THREE.MeshStandardMaterial({ color: 0x54254f, emissive: 0xff4bd8, emissiveIntensity: 1.55, metalness: 0.7, roughness: 0.25 })
-  );
-  hub.rotation.x = Math.PI / 2;
+  );  hub.rotation.x = Math.PI / 2;
   rotor.add(hub);
   const hubRing = new THREE.Mesh(
     new THREE.TorusGeometry(dimensions.hubRadius * 0.72, 0.045, 8, 28),
@@ -791,6 +791,7 @@ function start() {
   eventUntil = 0;
   paused = false;
   resetFlight();
+  lastTierIndex = getProgressionState(player.z).tierIndex;
   running = true;
   $('overlay').hidden = true;
   $('kicker').textContent = 'ETHERNET BACKBONE // ENVELOPE FLIGHT';
@@ -898,7 +899,6 @@ function updateTrafficWarning() {
   warning.classList.toggle('urgent', nearestDistance < 34);
   warning.hidden = false;
 }
-
 function finish(reason, detail) {
   running = false;
   paused = false;
@@ -1054,8 +1054,8 @@ function update(dt) {
       object.panels.forEach(panel => panel.material.emissive.setHex(tint));
     }
   });
-  const difficulty = 1 + elapsed / 55;
-  const travel = FORWARD_SPEED + Math.min(7, elapsed * 0.055);
+  const progressionAtFrameStart = getProgressionState(player.z);
+  const travel = (FORWARD_SPEED + Math.min(7, elapsed * 0.055)) * progressionAtFrameStart.speedMultiplier;
   stepFlight(player.flight, readFlightInput(), dt);
   player.localQuaternion.setFromEuler(new THREE.Euler(
     player.flight.pitch, player.flight.yaw, player.flight.roll, 'YXZ'
@@ -1066,39 +1066,44 @@ function update(dt) {
   player.y += forward.y * travel * dt;
   player.z += Math.max(0.55, -forward.z) * travel * dt;
   score += dt * (12 + Math.floor(elapsed / 22) * 2);
+  const progression = getProgressionState(player.z);
+  if (progression.tierIndex > lastTierIndex) {
+    lastTierIndex = progression.tierIndex;
+    announceEvent('LINK TIER · ' + progression.tier.label, 'gold', 2.0);
+  }
 
   spawn -= dt;
   if (spawn <= 0) {
     makePacket(player.z + rand(112, 164));
-    spawn = Math.max(0.36, rand(1.05, 1.65) / Math.min(2.1, difficulty));
+    spawn = Math.max(0.36, rand(1.05, 1.65) / progression.spawnRateMultiplier);
   }
   gateSpawn -= dt;
   if (gateSpawn <= 0) {
     const gateZ = player.z + rand(128, 146);
     const hasNearbyEncounter = !canSpawnEncounter(obstacleSystem, gateZ, 'rotating-gate').allowed;
     if (!hasNearbyEncounter) makeRotatingGate(gateZ);
-    gateSpawn = hasNearbyEncounter ? 3.5 : rand(14, 18);
+    gateSpawn = (hasNearbyEncounter ? 3.5 : rand(14, 18)) / progression.spawnRateMultiplier;
   }
   laserSpawn -= dt;
   if (laserSpawn <= 0) {
     const laserZ = player.z + rand(124, 148);
     const hasNearbyEncounter = !canSpawnEncounter(obstacleSystem, laserZ, 'laser-barrier').allowed;
     if (!hasNearbyEncounter) makeLaserBarrier(laserZ);
-    laserSpawn = hasNearbyEncounter ? 4.0 : rand(15, 19);
+    laserSpawn = (hasNearbyEncounter ? 4.0 : rand(15, 19)) / progression.spawnRateMultiplier;
   }
   turbineSpawn -= dt;
   if (turbineSpawn <= 0) {
     const turbineZ = player.z + rand(132, 154);
     const hasNearbyEncounter = !canSpawnEncounter(obstacleSystem, turbineZ, 'rotating-turbine').allowed;
     if (!hasNearbyEncounter) makeRotatingTurbine(turbineZ);
-    turbineSpawn = hasNearbyEncounter ? 4.5 : rand(19, 24);
+    turbineSpawn = (hasNearbyEncounter ? 4.5 : rand(19, 24)) / progression.spawnRateMultiplier;
   }
   closingWallSpawn -= dt;
   if (closingWallSpawn <= 0) {
     const wallZ = player.z + rand(136, 158);
     const hasNearbyEncounter = !canSpawnEncounter(obstacleSystem, wallZ, 'closing-wall').allowed;
     if (!hasNearbyEncounter) makeClosingWall(wallZ);
-    closingWallSpawn = hasNearbyEncounter ? 5.0 : rand(23, 29);
+    closingWallSpawn = (hasNearbyEncounter ? 5.0 : rand(23, 29)) / progression.spawnRateMultiplier;
   }
   coreSpawn -= dt;
   if (coreSpawn <= 0) {
@@ -1197,8 +1202,7 @@ function update(dt) {
       if (!object.passed && relativeZ < -0.7) {
         object.passed = true;
         resolveObstacle(obstacleSystem, object.id, 'cleared');
-        const reward = awardComboReward(gameplayState, 125, 'turbine-clear');
-        score += reward.points;
+        const reward = awardComboReward(gameplayState, 125, 'turbine-clear');        score += reward.points;
         announceEvent('TURBINE CLEARED +' + reward.points + ' · ×' + reward.multiplier.toFixed(1), 'gold');
       }
       continue;
@@ -1302,6 +1306,9 @@ function update(dt) {
   $('clearance').classList.toggle('danger', wallClearance < 0.85);
   $('score').textContent = String(Math.floor(score)).padStart(4, '0');
   $('speed').textContent = (travel / FORWARD_SPEED).toFixed(1) + '×';
+  $('progressionTier').textContent = progression.tier.label;
+  $('progressionBar').style.width = (progression.tierProgress * 100).toFixed(1) + '%';
+  $('distance').textContent = (progression.distance / 1000).toFixed(2) + ' KM';
   updateGameplayHud();
   updateTrafficWarning();
 
