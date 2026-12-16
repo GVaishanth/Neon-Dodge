@@ -34,6 +34,16 @@ test('cross-fades from the previous palette into each new sector', () => {
   }
 });
 
+test('keeps palette colours continuous at sector boundaries', () => {
+  for (let index = 1; index < SECTORS.length; index += 1) {
+    const boundary = index * SECTOR_LENGTH;
+    const before = getSectorState(boundary - 0.001);
+    const at = getSectorState(boundary);
+    assert.deepEqual(at.colors, before.colors);
+    assert.equal(at.colors.traces.length, 8);
+  }
+});
+
 test('reports within-sector progress and clamps at the destination', () => {
   assert.equal(getSectorState(600).sectorProgress, 0.5);
   assert.equal(getSectorState(6000).sectorIndex, 4);
