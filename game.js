@@ -35,6 +35,7 @@ import { ROTATING_TURBINE_DIMENSIONS, createRotatingTurbineCollisionBoxes } from
 import { CLOSING_WALL_DIMENSIONS, getClosingWallState, createClosingWallCollisionBoxes } from './closing-wall.mjs';
 import { canSpawnEncounter } from './encounter-spacing.mjs';
 import { getProgressionState } from './progression.mjs';
+import { getSectorState } from './sectors.mjs';
 
 const root = document.querySelector('#game');
 const $ = id => document.getElementById(id);
@@ -60,6 +61,7 @@ scene.add(new THREE.HemisphereLight(0x8bdfff, 0x100a2a, 1.25));
 const keyLight = new THREE.PointLight(0x36dfff, 42, 100);
 const glowLight = new THREE.PointLight(0x9b43ff, 18, 65);
 scene.add(keyLight, glowLight);
+let lastSectorVisualBucket = '';
 
 const curveAt = z => new THREE.Vector3(
   Math.sin(z * 0.0065) * 4.0 + Math.sin(z * 0.017) * 0.8,
@@ -207,6 +209,7 @@ buildWallPanels();
 
 // Structural arches follow the same rounded-rectangle wall profile.
 const ribs = new THREE.Group();
+const ribMaterials = [];
 scene.add(ribs);
 for (let z = 12; z < LINK_LENGTH; z += 24) {
   const points = [];
@@ -216,9 +219,11 @@ for (let z = 12; z < LINK_LENGTH; z += 24) {
     points.push(frame.p.clone().addScaledVector(frame.right, crossPoint.x).addScaledVector(frame.up, crossPoint.y));
   }
   const emphasized = Math.floor(z / 24) % 4 === 0;
+  const ribMaterial = new THREE.LineBasicMaterial({ color: emphasized ? 0x2aaecb : 0x263f5c, transparent: true, opacity: emphasized ? 0.82 : 0.58 });
+  ribMaterials.push(ribMaterial);
   const ring = new THREE.LineLoop(
     new THREE.BufferGeometry().setFromPoints(points),
-    new THREE.LineBasicMaterial({ color: emphasized ? 0x2aaecb : 0x263f5c, transparent: true, opacity: emphasized ? 0.82 : 0.58 })
+    ribMaterial
   );
   // Points are already in world space; the group transform is intentionally left at identity.
   ribs.add(ring);
@@ -226,26 +231,32 @@ for (let z = 12; z < LINK_LENGTH; z += 24) {
 
 // Eight circuit channels follow the softened rectangular cross-section.
 const traceColors = [0x39eaff, 0x2d8cff, 0x8a68ff, 0xff4bd8, 0x39eaff, 0x5affc2, 0x9b78ff, 0x2d8cff];
+const traceMaterials = [];
 for (let i = 0; i < 8; i += 1) {
   const angle = i * Math.PI / 4 + 0.18;
   const points = [];
   for (let z = 0; z <= LINK_LENGTH; z += 8) points.push(wallPointAt(z, angle, 5.0, 4.48));
   const trace = new THREE.CatmullRomCurve3(points, false, 'catmullrom', 0.12);
+  const traceMaterial = new THREE.MeshBasicMaterial({ color: traceColors[i], toneMapped: false });
+  traceMaterials.push(traceMaterial);
   scene.add(new THREE.Mesh(
     new THREE.TubeGeometry(trace, 4200, 0.026, 6, false),
-    new THREE.MeshBasicMaterial({ color: traceColors[i], toneMapped: false })
+    traceMaterial
   ));
 }
 
 // Wall-mounted signal lamps create depth cues and emphasize the side walls.
 const wallLamps = new THREE.Group();
+const wallLampMaterials = [];
 scene.add(wallLamps);
 for (let z = 60; z < LINK_LENGTH; z += 96) {
   const frame = frameAt(z);
   for (const angle of [Math.PI * 0.17, Math.PI * 0.83]) {
+    const lampMaterial = new THREE.MeshBasicMaterial({ color: (Math.floor(z / 96) % 2) ? 0x3beaff : 0xff4bd8, toneMapped: false });
+    wallLampMaterials.push({ material: lampMaterial, alternate: Math.floor(z / 96) % 2 === 0 });
     const lamp = new THREE.Mesh(
       new THREE.BoxGeometry(0.1, 0.52, 0.12),
-      new THREE.MeshBasicMaterial({ color: (Math.floor(z / 96) % 2) ? 0x3beaff : 0xff4bd8, toneMapped: false })
+      lampMaterial
     );
     const crossPoint = crossSectionPoint(angle, 4.94, 4.43);
     lamp.position.copy(frame.p).addScaledVector(frame.right, crossPoint.x).addScaledVector(frame.up, crossPoint.y);
@@ -792,6 +803,8 @@ function start() {
   paused = false;
   resetFlight();
   lastTierIndex = getProgressionState(player.z).tierIndex;
+  lastSectorVisualBucket = '';
+  applySectorVisuals(player.z);
   running = true;
   $('overlay').hidden = true;
   $('kicker').textContent = 'ETHERNET BACKBONE // ENVELOPE FLIGHT';
@@ -836,6 +849,22 @@ $('start').addEventListener('click', () => {
 });
 $('restartRun').addEventListener('click', start);
 $('pauseToggle').addEventListener('click', pauseRun);
+
+function applySectorVisuals(distance) {
+  const state = getSectorState(distance);
+  const bucket = `${state.sectorIndex}:${Math.floor(state.transitionProgress * 100)}`;
+  if (bucket === lastSectorVisualBucket) return state;
+  lastSectorVisualBucket = bucket;
+  scene.background.setHex(state.colors.background);
+  scene.fog.color.setHex(state.colors.fog);
+  keyLight.color.setHex(state.colors.primary);
+  glowLight.color.setHex(state.colors.secondary);
+  traceMaterials.forEach((material, index) => material.color.setHex(state.colors.traces[index]));
+  ribMaterials.forEach((material, index) => material.color.setHex(index % 4 === 0 ? state.colors.ribAccent : state.colors.rib));
+  wallLampMaterials.forEach(({ material, alternate }) => material.color.setHex(alternate ? state.colors.lampSecondary : state.colors.lampPrimary));
+  $('sectorName').textContent = state.sector.label;
+  return state;
+}
 
 function announceEvent(message, tone = 'cyan', duration = 1.45) {
   const toast = $('eventToast');
@@ -1067,9 +1096,10 @@ function update(dt) {
   player.z += Math.max(0.55, -forward.z) * travel * dt;
   score += dt * (12 + Math.floor(elapsed / 22) * 2);
   const progression = getProgressionState(player.z);
+  const sector = applySectorVisuals(player.z);
   if (progression.tierIndex > lastTierIndex) {
     lastTierIndex = progression.tierIndex;
-    announceEvent('LINK TIER · ' + progression.tier.label, 'gold', 2.0);
+    announceEvent('SECTOR SHIFT · ' + sector.sector.label, 'gold', 2.4);
   }
 
   spawn -= dt;
