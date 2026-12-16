@@ -34,6 +34,7 @@
 .progression-track{height:4px;margin-top:6px;border-radius:9px;overflow:hidden;background:#284156}
 .progression-track i{display:block;width:0;height:100%;border-radius:9px;background:linear-gradient(90deg,#5cf6ff,#b5ffe6);transition:width .2s ease}
 .distance-readout{min-width:78px}
+.sector-readout{min-width:112px}
 .integrity-readout.danger{border-color:#ff9a5eaa;background:#26182bd9}
 .integrity-readout.critical{border-color:#ff4b7daa;box-shadow:0 0 18px #ff3d7a33}
 .integrity-track{height:5px;margin-top:6px;border-radius:9px;overflow:hidden;background:#284156}
@@ -61,7 +62,7 @@
 [hidden]{display:none!important}
 @media(max-width:520px){.view-switch{top:48px;left:10px}.view-switch button{font-size:8px;padding:8px 10px;min-height:32px}}
 @media(pointer:coarse){.touch-controls{display:flex;flex-direction:column}.tip{display:none}.bottom{justify-content:flex-end}.telemetry{margin-left:auto}.readout{min-width:65px;padding:7px 8px}}
-@media(max-width:520px){.top{align-items:flex-start;flex-direction:column}.brand{font-size:9px;letter-spacing:.16em}.readouts{gap:5px;justify-content:flex-start}.readout{min-width:57px}.readout.integrity-readout{min-width:96px}.readout.progression-readout{min-width:100px}.readout.distance-readout{min-width:70px}.readout.scrape-readout{min-width:86px}.readout.combo-readout{min-width:62px}.readout small{font-size:7px}.readout b{font-size:15px}.telemetry{font-size:8px;padding:7px 8px}.touch-controls{left:10px;bottom:64px}.touch-controls button{width:39px;height:38px}.debug-toggle{bottom:12px}.pause-toggle{font-size:8px;padding:8px 9px}}
+@media(max-width:520px){.top{align-items:flex-start;flex-direction:column}.brand{font-size:9px;letter-spacing:.16em}.readouts{gap:5px;justify-content:flex-start}.readout{min-width:57px}.readout.integrity-readout{min-width:96px}.readout.progression-readout{min-width:100px}.readout.distance-readout{min-width:70px}.readout.sector-readout{min-width:100px}.readout.scrape-readout{min-width:86px}.readout.combo-readout{min-width:62px}.readout small{font-size:7px}.readout b{font-size:15px}.telemetry{font-size:8px;padding:7px 8px}.touch-controls{left:10px;bottom:64px}.touch-controls button{width:39px;height:38px}.debug-toggle{bottom:12px}.pause-toggle{font-size:8px;padding:8px 9px}}
 @media(max-height:600px){.panel{padding:17px}.desc{margin-bottom:10px}.control-grid{margin-bottom:12px}.touch-controls{bottom:53px}}
 </style>
 </head>
@@ -76,6 +77,7 @@
    <div class="readout"><small>LINK SPEED</small><b id="speed">1.0×</b></div>
    <div class="readout progression-readout"><small>LINK TIER</small><b id="progressionTier">HANDSHAKE</b><div class="progression-track"><i id="progressionBar"></i></div></div>
    <div class="readout distance-readout"><small>LINK DISTANCE</small><b id="distance">0.01 KM</b></div>
+   <div class="readout sector-readout"><small>ACTIVE SECTOR</small><b id="sectorName">ORIGIN NODE</b></div>
    <div class="readout integrity-readout" id="integrityReadout"><small>ENVELOPE INTEGRITY</small><b id="integrity">100%</b><div class="integrity-track"><i id="integrityBar"></i></div></div>
    <div class="readout scrape-readout" id="scrapeReadout"><small>WALL SCRAPE</small><b id="scrape">0%</b><div class="integrity-track" role="meter" aria-label="Wall scrape severity" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="scrapeBar"></i></div></div>
    <div class="readout combo-readout" id="comboReadout"><small>COMBO</small><b id="combo">×1</b><small id="comboCount">0 CHAIN</small></div>

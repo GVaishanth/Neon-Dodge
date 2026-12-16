@@ -51,6 +51,8 @@ test('game loads, renders, and supports the core run controls', async () => {
     assert.equal(await overlay.isVisible(), true, 'start overlay should be visible before a run');
     assert.equal(await page.locator('#progressionTier').textContent(), 'HANDSHAKE');
     assert.equal(await page.locator('#distance').textContent(), '0.01 KM');
+    assert.equal(await page.locator('#sectorName').textContent(), 'ORIGIN NODE');
+    assert.equal(await page.locator('#sectorName').isVisible(), true, 'active sector should be visible in the HUD');
 
     const firstPerson = page.locator('[data-view="first"]');
     const thirdPerson = page.locator('[data-view="third"]');
