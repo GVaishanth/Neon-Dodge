@@ -53,6 +53,8 @@ test('game loads, renders, and supports the core run controls', async () => {
     assert.equal(await page.locator('#distance').textContent(), '0.01 KM');
     assert.equal(await page.locator('#sectorName').textContent(), 'ORIGIN NODE');
     assert.equal(await page.locator('#sectorName').isVisible(), true, 'active sector should be visible in the HUD');
+    assert.equal(await page.locator('#runObjective').textContent(), 'COLLECT DATA CORES');
+    assert.equal(await page.locator('#runObjectiveProgress').textContent(), '0 / 10 CORES');
 
     const firstPerson = page.locator('[data-view="first"]');
     const thirdPerson = page.locator('[data-view="third"]');
@@ -76,6 +78,7 @@ test('game loads, renders, and supports the core run controls', async () => {
     await overlay.waitFor({ state: 'hidden' });
     await page.waitForTimeout(250);
     assert.equal(await page.locator('#progressionTier').textContent(), 'HANDSHAKE');
+    assert.equal(await page.locator('#runObjective').textContent(), 'COLLECT DATA CORES');
     assert.match(await page.locator('#distance').textContent(), /0\.0[1-9] KM/);
     assert.equal(await page.locator('#pauseToggle').isDisabled(), false, 'pause should be enabled during a run');
 

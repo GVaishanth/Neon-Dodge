@@ -22,6 +22,7 @@ NEON DODGE is a browser-based 3D arcade flight game. You control a steerable dat
 - **Encounter scheduling:** A shared spacing policy prevents set-piece encounters from spawning too close together.
 - **Distance-based progression:** Five link tiers increase flight speed and hazard spawn pressure as the packet advances toward the 6 km destination.
 - **Sector environments:** Five themed tunnel sectors progressively shift the tunnel's lighting, signal colours, and atmosphere with a short cross-fade at each distance boundary.
+- **Run milestones and achievements:** Five route checkpoints, a live run objective, and six run-scoped achievements for collection, precision, hazard clears, clean travel, and route completion.
 - **Warnings and hitbox debug:** Directional hazard cues and collider outlines help communicate and inspect collision geometry.
 - **Pause and restart:** Pause or resume a run, or restart from the pause overlay.
 - **Touch controls:** On-screen flight controls are available on touchscreens.
@@ -62,7 +63,7 @@ The automated unit and regression suite uses Node.js's built-in test runner:
 node --test tests/*.test.mjs
 ```
 
-The suite covers flight and collision logic, obstacle behavior, and encounter-spacing rules.
+The suite covers flight and collision logic, obstacle behavior, encounter-spacing rules, progression, sectors, and run milestone/achievement tracking.
 
 ### Browser QA
 

@@ -36,6 +36,7 @@ import { CLOSING_WALL_DIMENSIONS, getClosingWallState, createClosingWallCollisio
 import { canSpawnEncounter } from './encounter-spacing.mjs';
 import { getProgressionState } from './progression.mjs';
 import { getSectorState } from './sectors.mjs';
+import { createRunProgressState, advanceRunProgress, recordRunEvent, finishRunProgress, getRunProgressView, RUN_ACHIEVEMENTS } from './run-progress.mjs';
 
 const root = document.querySelector('#game');
 const $ = id => document.getElementById(id);
@@ -443,6 +444,7 @@ let hitboxBeforeFirstPerson = false;
 let viewMode = 'third';
 let wallClearance = 99;
 let gameplayState = createGameplayState();
+let runProgressState = createRunProgressState();
 let paused = false;
 let eventUntil = 0;
 const activeKeys = new Set();
@@ -799,6 +801,7 @@ function start() {
   closingWallSpawn = 21.0;
   coreSpawn = 2.5;
   gameplayState = createGameplayState();
+  runProgressState = createRunProgressState();
   eventUntil = 0;
   paused = false;
   resetFlight();
@@ -874,7 +877,22 @@ function announceEvent(message, tone = 'cyan', duration = 1.45) {
   eventUntil = elapsed + duration;
 }
 
+function updateRunHud() {
+  const objective = getRunProgressView(runProgressState);
+  $('runObjective').textContent = objective.label;
+  $('runObjectiveBar').style.width = (objective.progress * 100).toFixed(1) + '%';
+  $('runObjectiveProgress').textContent = objective.count + ' / ' + objective.target + ' ' + objective.unit;
+}
+
+function announceRunUnlocks(unlocked) {
+  if (!unlocked.length) return;
+  const first = unlocked[0];
+  const suffix = unlocked.length > 1 ? ' +' + (unlocked.length - 1) : '';
+  announceEvent('ACHIEVEMENT · ' + first.title + suffix, 'gold', 2.6);
+}
+
 function updateGameplayHud() {
+  updateRunHud();
   const integrity = Math.round(gameplayState.integrity);
   $('integrity').textContent = integrity + '%';
   $('integrityBar').style.width = integrity + '%';
@@ -935,11 +953,13 @@ function finish(reason, detail) {
   $('pauseToggle').disabled = true;
   $('pauseToggle').textContent = 'PAUSE';
   $('restartRun').hidden = true;
+  const completionUnlocks = finishRunProgress(runProgressState, reason === 'complete');
+  announceRunUnlocks(completionUnlocks);
   best = Math.max(best, Math.floor(score));
   localStorage.setItem('nd-best', String(best));
   $('best').textContent = String(best).padStart(4, '0');
   $('kicker').textContent = reason === 'complete' ? 'DESTINATION REACHED' : 'ENVELOPE DESTROYED';
-  $('desc').textContent = `${detail} You transmitted ${Math.floor(score)} data points. Remaining integrity: ${Math.round(gameplayState.integrity)}%. Your best run is ${best}.`;
+  $('desc').textContent = `${detail} You transmitted ${Math.floor(score)} data points. Remaining integrity: ${Math.round(gameplayState.integrity)}%. Achievements earned: ${runProgressState.achievements.length}/${RUN_ACHIEVEMENTS.length}. Your best run is ${best}.`;
   $('localSave').textContent = reason === 'complete' ? 'LINK DESTINATION REACHED' : 'PERSONAL BEST SAVED LOCALLY';
   $('start').textContent = 'START NEW RUN';
   $('overlay').hidden = false;
@@ -1097,10 +1117,7 @@ function update(dt) {
   score += dt * (12 + Math.floor(elapsed / 22) * 2);
   const progression = getProgressionState(player.z);
   const sector = applySectorVisuals(player.z);
-  if (progression.tierIndex > lastTierIndex) {
-    lastTierIndex = progression.tierIndex;
-    announceEvent('SECTOR SHIFT · ' + sector.sector.label, 'gold', 2.4);
-  }
+  if (progression.tierIndex > lastTierIndex) lastTierIndex = progression.tierIndex;
 
   spawn -= dt;
   if (spawn <= 0) {
@@ -1210,9 +1227,11 @@ function update(dt) {
       if (!object.passed && relativeZ < -0.7) {
         object.passed = true;
         resolveObstacle(obstacleSystem, object.id, 'cleared');
+        const unlocked = recordRunEvent(runProgressState, { type: 'encounter-clear' });
         const reward = awardComboReward(gameplayState, 110, 'gate-clear');
         score += reward.points;
         announceEvent('GATE CLEARED +' + reward.points + ' · ×' + reward.multiplier.toFixed(1), 'gold');
+        announceRunUnlocks(unlocked);
       }
       continue;
     }
@@ -1221,9 +1240,11 @@ function update(dt) {
       if (!object.passed && relativeZ < -0.7) {
         object.passed = true;
         resolveObstacle(obstacleSystem, object.id, 'cleared');
+        const unlocked = recordRunEvent(runProgressState, { type: 'encounter-clear' });
         const reward = awardComboReward(gameplayState, 90, 'laser-clear');
         score += reward.points;
         announceEvent('LASER CLEARED +' + reward.points + ' · ×' + reward.multiplier.toFixed(1), 'gold');
+        announceRunUnlocks(unlocked);
       }
       continue;
     }
@@ -1232,8 +1253,10 @@ function update(dt) {
       if (!object.passed && relativeZ < -0.7) {
         object.passed = true;
         resolveObstacle(obstacleSystem, object.id, 'cleared');
+        const unlocked = recordRunEvent(runProgressState, { type: 'encounter-clear' });
         const reward = awardComboReward(gameplayState, 125, 'turbine-clear');        score += reward.points;
         announceEvent('TURBINE CLEARED +' + reward.points + ' · ×' + reward.multiplier.toFixed(1), 'gold');
+        announceRunUnlocks(unlocked);
       }
       continue;
     }
@@ -1242,9 +1265,11 @@ function update(dt) {
       if (!object.passed && relativeZ < -0.7) {
         object.passed = true;
         resolveObstacle(obstacleSystem, object.id, 'cleared');
+        const unlocked = recordRunEvent(runProgressState, { type: 'encounter-clear' });
         const reward = awardComboReward(gameplayState, 135, 'closing-wall-clear');
         score += reward.points;
         announceEvent('WALL CLEARED +' + reward.points + ' · ×' + reward.multiplier.toFixed(1), 'gold');
+        announceRunUnlocks(unlocked);
       }
       continue;
     }
@@ -1263,9 +1288,11 @@ function update(dt) {
           obstacleHalfHeight: (sin * object.w + cos * object.h) / 2
         });
         if (clearance > 0 && clearance <= NEAR_MISS_CLEARANCE) {
+          const unlocked = recordRunEvent(runProgressState, { type: 'near-miss' });
           const reward = awardComboReward(gameplayState, 60, 'near-miss');
           score += reward.points;
           announceEvent(`NEAR MISS +${reward.points} · ×${reward.multiplier.toFixed(1)}`, 'cyan');
+          announceRunUnlocks(unlocked);
         }
       }
     }
@@ -1278,10 +1305,12 @@ function update(dt) {
       { x: core.x, y: core.y, z: core.z }, CORE_HIT_RADIUS, playerBox
     )) {
       core.taken = true;
+      const unlocked = recordRunEvent(runProgressState, { type: 'core' });
       const reward = awardComboReward(gameplayState, 150, 'core');
       score += reward.points;
       core.group.visible = false;
       announceEvent(`CORE +${reward.points} · ×${reward.multiplier.toFixed(1)}`, 'gold');
+      announceRunUnlocks(unlocked);
     }
   }
 
@@ -1301,6 +1330,21 @@ function update(dt) {
     }
     return true;
   });
+
+  const progressUpdate = advanceRunProgress(runProgressState, player.z, gameplayState.integrity);
+  const notices = [];
+  if (progressUpdate.newMilestones.length) {
+    const milestone = progressUpdate.newMilestones[progressUpdate.newMilestones.length - 1];
+    notices.push(milestone.label + ' · ' + (milestone.distance / 1000).toFixed(1) + ' KM');
+  }
+  if (progression.tierIndex > lastTierIndex) {
+    notices.push('SECTOR SHIFT · ' + sector.sector.label);
+    lastTierIndex = progression.tierIndex;
+  }
+  if (progressUpdate.newlyUnlocked.length) {
+    notices.push('ACHIEVEMENT · ' + progressUpdate.newlyUnlocked[0].title);
+  }
+  if (notices.length) announceEvent(notices.join(' // '), 'gold', 3);
 
   const frame = frameAt(player.z);
   const worldPosition = frame.p.clone()
