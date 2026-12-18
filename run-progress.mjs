@@ -89,7 +89,7 @@ export function advanceRunProgress(state, distance, integrity) {
 
 export function finishRunProgress(state, completed = false) {
   if (!state) throw new TypeError('A run progress state is required');
-  state.completed = Boolean(completed);
+  state.completed = Boolean(completed && state.distance >= 6000);
   return state.completed ? unlock(state, ['full-link']) : [];
 }
 
