@@ -1117,16 +1117,7 @@ function update(dt) {
   score += dt * (12 + Math.floor(elapsed / 22) * 2);
   const progression = getProgressionState(player.z);
   const sector = applySectorVisuals(player.z);
-  const progressUpdate = advanceRunProgress(runProgressState, player.z, gameplayState.integrity);
-  if (progressUpdate.newMilestones.length) {
-    const milestone = progressUpdate.newMilestones[progressUpdate.newMilestones.length - 1];
-    announceEvent(milestone.label + ' · ' + (milestone.distance / 1000).toFixed(1) + ' KM', 'gold', 2.2);
-  }
-  announceRunUnlocks(progressUpdate.newlyUnlocked);
-  if (progression.tierIndex > lastTierIndex) {
-    lastTierIndex = progression.tierIndex;
-    announceEvent('SECTOR SHIFT · ' + sector.sector.label, 'gold', 2.4);
-  }
+  if (progression.tierIndex > lastTierIndex) lastTierIndex = progression.tierIndex;
 
   spawn -= dt;
   if (spawn <= 0) {
@@ -1339,6 +1330,21 @@ function update(dt) {
     }
     return true;
   });
+
+  const progressUpdate = advanceRunProgress(runProgressState, player.z, gameplayState.integrity);
+  const notices = [];
+  if (progressUpdate.newMilestones.length) {
+    const milestone = progressUpdate.newMilestones[progressUpdate.newMilestones.length - 1];
+    notices.push(milestone.label + ' · ' + (milestone.distance / 1000).toFixed(1) + ' KM');
+  }
+  if (progression.tierIndex > lastTierIndex) {
+    notices.push('SECTOR SHIFT · ' + sector.sector.label);
+    lastTierIndex = progression.tierIndex;
+  }
+  if (progressUpdate.newlyUnlocked.length) {
+    notices.push('ACHIEVEMENT · ' + progressUpdate.newlyUnlocked[0].title);
+  }
+  if (notices.length) announceEvent(notices.join(' // '), 'gold', 3);
 
   const frame = frameAt(player.z);
   const worldPosition = frame.p.clone()
