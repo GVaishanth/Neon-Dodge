@@ -1236,10 +1236,11 @@ function update(dt) {
       if (!object.passed && relativeZ < -0.7) {
         object.passed = true;
         resolveObstacle(obstacleSystem, object.id, 'cleared');
-        announceRunUnlocks(recordRunEvent(runProgressState, { type: 'encounter-clear' }));
+        const unlocked = recordRunEvent(runProgressState, { type: 'encounter-clear' });
         const reward = awardComboReward(gameplayState, 110, 'gate-clear');
         score += reward.points;
         announceEvent('GATE CLEARED +' + reward.points + ' · ×' + reward.multiplier.toFixed(1), 'gold');
+        announceRunUnlocks(unlocked);
       }
       continue;
     }
@@ -1248,10 +1249,11 @@ function update(dt) {
       if (!object.passed && relativeZ < -0.7) {
         object.passed = true;
         resolveObstacle(obstacleSystem, object.id, 'cleared');
-        announceRunUnlocks(recordRunEvent(runProgressState, { type: 'encounter-clear' }));
+        const unlocked = recordRunEvent(runProgressState, { type: 'encounter-clear' });
         const reward = awardComboReward(gameplayState, 90, 'laser-clear');
         score += reward.points;
         announceEvent('LASER CLEARED +' + reward.points + ' · ×' + reward.multiplier.toFixed(1), 'gold');
+        announceRunUnlocks(unlocked);
       }
       continue;
     }
@@ -1260,9 +1262,10 @@ function update(dt) {
       if (!object.passed && relativeZ < -0.7) {
         object.passed = true;
         resolveObstacle(obstacleSystem, object.id, 'cleared');
-        announceRunUnlocks(recordRunEvent(runProgressState, { type: 'encounter-clear' }));
+        const unlocked = recordRunEvent(runProgressState, { type: 'encounter-clear' });
         const reward = awardComboReward(gameplayState, 125, 'turbine-clear');        score += reward.points;
         announceEvent('TURBINE CLEARED +' + reward.points + ' · ×' + reward.multiplier.toFixed(1), 'gold');
+        announceRunUnlocks(unlocked);
       }
       continue;
     }
@@ -1271,10 +1274,11 @@ function update(dt) {
       if (!object.passed && relativeZ < -0.7) {
         object.passed = true;
         resolveObstacle(obstacleSystem, object.id, 'cleared');
-        announceRunUnlocks(recordRunEvent(runProgressState, { type: 'encounter-clear' }));
+        const unlocked = recordRunEvent(runProgressState, { type: 'encounter-clear' });
         const reward = awardComboReward(gameplayState, 135, 'closing-wall-clear');
         score += reward.points;
         announceEvent('WALL CLEARED +' + reward.points + ' · ×' + reward.multiplier.toFixed(1), 'gold');
+        announceRunUnlocks(unlocked);
       }
       continue;
     }
@@ -1293,10 +1297,11 @@ function update(dt) {
           obstacleHalfHeight: (sin * object.w + cos * object.h) / 2
         });
         if (clearance > 0 && clearance <= NEAR_MISS_CLEARANCE) {
-          announceRunUnlocks(recordRunEvent(runProgressState, { type: 'near-miss' }));
+          const unlocked = recordRunEvent(runProgressState, { type: 'near-miss' });
           const reward = awardComboReward(gameplayState, 60, 'near-miss');
           score += reward.points;
           announceEvent(`NEAR MISS +${reward.points} · ×${reward.multiplier.toFixed(1)}`, 'cyan');
+          announceRunUnlocks(unlocked);
         }
       }
     }
@@ -1309,11 +1314,12 @@ function update(dt) {
       { x: core.x, y: core.y, z: core.z }, CORE_HIT_RADIUS, playerBox
     )) {
       core.taken = true;
-      announceRunUnlocks(recordRunEvent(runProgressState, { type: 'core' }));
+      const unlocked = recordRunEvent(runProgressState, { type: 'core' });
       const reward = awardComboReward(gameplayState, 150, 'core');
       score += reward.points;
       core.group.visible = false;
       announceEvent(`CORE +${reward.points} · ×${reward.multiplier.toFixed(1)}`, 'gold');
+      announceRunUnlocks(unlocked);
     }
   }
 
