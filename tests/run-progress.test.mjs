@@ -47,9 +47,11 @@ test('near-miss and encounter achievements count only their own event types', ()
   assert.deepEqual(recordRunEvent(state, { type: 'encounter-clear' }).map(item => item.id), ['hazard-navigator']);
 });
 
-test('full-link unlocks only when the route is completed', () => {
+test('full-link unlocks only after the full route is reached and completed', () => {
   const state = createRunProgressState();
   assert.deepEqual(finishRunProgress(state, false), []);
+  assert.deepEqual(finishRunProgress(state, true), []);
+  advanceRunProgress(state, 6000, 75);
   assert.deepEqual(finishRunProgress(state, true).map(item => item.id), ['full-link']);
   assert.deepEqual(finishRunProgress(state, true), []);
 });
