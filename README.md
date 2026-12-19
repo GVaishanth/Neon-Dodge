@@ -24,6 +24,7 @@ NEON DODGE is a browser-based 3D arcade flight game. You control a steerable dat
 - **Sector environments:** Five themed tunnel sectors progressively shift the tunnel's lighting, signal colours, and atmosphere with a short cross-fade at each distance boundary.
 - **Run milestones and achievements:** Five route checkpoints, a live run objective, and six run-scoped achievements for collection, precision, hazard clears, clean travel, and route completion.
 - **Run performance summary:** End-of-run statistics show distance, score, remaining integrity, collected cores, near misses, cleared encounters, checkpoints, and the full unlocked/locked achievement record.
+- **Local career saves:** Versioned browser storage tracks total runs, completed links, career-best score, farthest distance, cumulative distance and event totals, and achievements unlocked across runs. Existing `nd-best` personal-best data is migrated automatically.
 - **Warnings and hitbox debug:** Directional hazard cues and collider outlines help communicate and inspect collision geometry.
 - **Pause and restart:** Pause or resume a run, or restart from the pause overlay.
 - **Touch controls:** On-screen flight controls are available on touchscreens.
@@ -64,7 +65,7 @@ The automated unit and regression suite uses Node.js's built-in test runner:
 node --test tests/*.test.mjs
 ```
 
-The suite covers flight and collision logic, obstacle behavior, encounter-spacing rules, progression, sectors, run milestones/achievements, and end-of-run summary data.
+The suite covers flight and collision logic, obstacle behavior, encounter-spacing rules, progression, sectors, run milestones/achievements, end-of-run summaries, local-save migration, corrupted data recovery, and storage failures.
 
 ### Browser QA
 
@@ -102,7 +103,7 @@ The game is published through GitHub Pages. The deployment workflow in `.github/
 
 ## Saved progress
 
-Personal-best data is stored locally in the browser using `localStorage` (`nd-best`). It does not sync across devices.
+Career data is stored locally in the browser using versioned `localStorage` (`nd-save-v1`). Existing personal-best values in `nd-best` are migrated and kept in sync for compatibility. Career data does not sync across devices and is not uploaded to a server. If browser storage is unavailable, the current run continues but its results cannot be persisted.
 
 ## Project notes
 
