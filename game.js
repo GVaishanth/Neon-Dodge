@@ -38,7 +38,14 @@ import { getProgressionState } from './progression.mjs';
 import { getSectorState } from './sectors.mjs';
 import { createRunProgressState, advanceRunProgress, recordRunEvent, finishRunProgress, getRunProgressView, RUN_ACHIEVEMENTS } from './run-progress.mjs';
 import { getRunSummary } from './run-summary.mjs';
+import { loadSaveData, saveFinishedRun } from './local-save.mjs';
 
+function getBrowserStorage() {
+  try { return window.localStorage; } catch { return null; }
+}
+
+const saveStorage = getBrowserStorage();
+let saveData = loadSaveData(saveStorage);
 const root = document.querySelector('#game');
 const $ = id => document.getElementById(id);
 const LINK_LENGTH = 6000;
@@ -429,7 +436,7 @@ const obstacleSystem = createObstacleSystem();
 const objects = obstacleSystem.active;
 let cores = [];
 let score = 0;
-let best = Number(localStorage.getItem('nd-best') || 0);
+let best = saveData.bestScore;
 let running = false;
 let last = 0;
 let elapsed = 0;
@@ -948,8 +955,7 @@ function updateTrafficWarning() {
   warning.classList.toggle('urgent', nearestDistance < 34);
   warning.hidden = false;
 }
-function renderRunSummary() {
-  const summary = getRunSummary(runProgressState, score);
+function renderRunSummary(summary = getRunSummary(runProgressState, score)) {
   const values = [
     ['DISTANCE', (summary.distance / 1000).toFixed(2) + ' KM'],
     ['DATA SCORE', String(summary.score)],
@@ -986,6 +992,28 @@ function renderRunSummary() {
     item.append(title, description, status);
     list.append(item);
   }
+  const careerValues = [
+    ['TOTAL RUNS', String(saveData.totalRuns)],
+    ['COMPLETED LINKS', String(saveData.completedRuns)],
+    ['CAREER BEST', String(saveData.bestScore)],
+    ['FARTHEST LINK', (saveData.bestDistance / 1000).toFixed(2) + ' KM'],
+    ['TOTAL DISTANCE', (saveData.totalDistance / 1000).toFixed(2) + ' KM'],
+    ['CAREER CORES', String(saveData.totalCores)],
+    ['CAREER NEAR MISSES', String(saveData.totalNearMisses)],
+    ['CAREER ACHIEVEMENTS', saveData.unlockedAchievements.length + ' / ' + RUN_ACHIEVEMENTS.length]
+  ];
+  const careerGrid = $('careerGrid');
+  careerGrid.replaceChildren();
+  for (const [label, value] of careerValues) {
+    const item = document.createElement('div');
+    item.className = 'summary-stat';
+    const caption = document.createElement('small');
+    caption.textContent = label;
+    const result = document.createElement('b');
+    result.textContent = value;
+    item.append(caption, result);
+    careerGrid.append(item);
+  }
   $('runSummary').hidden = false;
 }
 
@@ -998,13 +1026,17 @@ function finish(reason, detail) {
   $('restartRun').hidden = true;
   const completionUnlocks = finishRunProgress(runProgressState, reason === 'complete');
   announceRunUnlocks(completionUnlocks);
-  best = Math.max(best, Math.floor(score));
-  localStorage.setItem('nd-best', String(best));
+  const runSummary = getRunSummary(runProgressState, score);
+  const saveResult = saveFinishedRun(saveStorage, runSummary);
+  saveData = saveResult.data;
+  best = saveData.bestScore;
   $('best').textContent = String(best).padStart(4, '0');
   $('kicker').textContent = reason === 'complete' ? 'DESTINATION REACHED' : 'ENVELOPE DESTROYED';
   $('desc').textContent = `${detail} Your best run is ${best}.`;
-  renderRunSummary();
-  $('localSave').textContent = reason === 'complete' ? 'LINK DESTINATION REACHED' : 'PERSONAL BEST SAVED LOCALLY';
+  renderRunSummary(runSummary);
+  $('localSave').textContent = saveResult.persisted
+    ? (reason === 'complete' ? 'LINK COMPLETE · CAREER SAVED' : 'CAREER DATA SAVED LOCALLY')
+    : 'LOCAL STORAGE UNAVAILABLE · SESSION ONLY';
   $('start').textContent = 'START NEW RUN';
   $('overlay').hidden = false;
 }
