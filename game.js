@@ -37,6 +37,7 @@ import { canSpawnEncounter } from './encounter-spacing.mjs';
 import { getProgressionState } from './progression.mjs';
 import { getSectorState } from './sectors.mjs';
 import { createRunProgressState, advanceRunProgress, recordRunEvent, finishRunProgress, getRunProgressView, RUN_ACHIEVEMENTS } from './run-progress.mjs';
+import { getRunSummary } from './run-summary.mjs';
 
 const root = document.querySelector('#game');
 const $ = id => document.getElementById(id);
@@ -813,6 +814,7 @@ function start() {
   $('kicker').textContent = 'ETHERNET BACKBONE // ENVELOPE FLIGHT';
   $('start').textContent = 'ENTER THE CABLE';
   $('restartRun').hidden = true;
+  $('runSummary').hidden = true;
   $('pauseToggle').disabled = false;
   $('pauseToggle').textContent = 'PAUSE';
   $('localSave').textContent = 'BEST SAVED ON THIS DEVICE';
@@ -946,6 +948,47 @@ function updateTrafficWarning() {
   warning.classList.toggle('urgent', nearestDistance < 34);
   warning.hidden = false;
 }
+function renderRunSummary() {
+  const summary = getRunSummary(runProgressState, score);
+  const values = [
+    ['DISTANCE', (summary.distance / 1000).toFixed(2) + ' KM'],
+    ['DATA SCORE', String(summary.score)],
+    ['FINAL INTEGRITY', summary.integrity + '%'],
+    ['DATA CORES', String(summary.cores)],
+    ['NEAR MISSES', String(summary.nearMisses)],
+    ['HAZARDS CLEARED', String(summary.encounters)],
+    ['CHECKPOINTS', summary.checkpoints + ' / 5'],
+    ['ACHIEVEMENTS', summary.achievementsEarned + ' / ' + summary.achievementsTotal]
+  ];
+  const grid = $('summaryGrid');
+  grid.replaceChildren();
+  for (const [label, value] of values) {
+    const item = document.createElement('div');
+    item.className = 'summary-stat';
+    const caption = document.createElement('small');
+    caption.textContent = label;
+    const result = document.createElement('b');
+    result.textContent = value;
+    item.append(caption, result);
+    grid.append(item);
+  }
+  const list = $('achievementList');
+  list.replaceChildren();
+  for (const achievement of summary.achievements) {
+    const item = document.createElement('li');
+    item.className = achievement.unlocked ? 'earned' : 'locked';
+    const title = document.createElement('b');
+    title.textContent = achievement.title;
+    const description = document.createElement('span');
+    description.textContent = achievement.description;
+    const status = document.createElement('small');
+    status.textContent = achievement.unlocked ? 'UNLOCKED' : 'LOCKED';
+    item.append(title, description, status);
+    list.append(item);
+  }
+  $('runSummary').hidden = false;
+}
+
 function finish(reason, detail) {
   running = false;
   paused = false;
@@ -959,7 +1002,8 @@ function finish(reason, detail) {
   localStorage.setItem('nd-best', String(best));
   $('best').textContent = String(best).padStart(4, '0');
   $('kicker').textContent = reason === 'complete' ? 'DESTINATION REACHED' : 'ENVELOPE DESTROYED';
-  $('desc').textContent = `${detail} You transmitted ${Math.floor(score)} data points. Remaining integrity: ${Math.round(gameplayState.integrity)}%. Achievements earned: ${runProgressState.achievements.length}/${RUN_ACHIEVEMENTS.length}. Your best run is ${best}.`;
+  $('desc').textContent = `${detail} Your best run is ${best}.`;
+  renderRunSummary();
   $('localSave').textContent = reason === 'complete' ? 'LINK DESTINATION REACHED' : 'PERSONAL BEST SAVED LOCALLY';
   $('start').textContent = 'START NEW RUN';
   $('overlay').hidden = false;

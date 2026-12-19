@@ -55,6 +55,7 @@ test('game loads, renders, and supports the core run controls', async () => {
     assert.equal(await page.locator('#sectorName').isVisible(), true, 'active sector should be visible in the HUD');
     assert.equal(await page.locator('#runObjective').textContent(), 'COLLECT DATA CORES');
     assert.equal(await page.locator('#runObjectiveProgress').textContent(), '0 / 10 CORES');
+    assert.equal(await page.locator('#runSummary').isVisible(), false, 'run summary should remain hidden before a run ends');
 
     const firstPerson = page.locator('[data-view="first"]');
     const thirdPerson = page.locator('[data-view="third"]');
@@ -93,6 +94,7 @@ test('game loads, renders, and supports the core run controls', async () => {
     await overlay.waitFor({ state: 'visible' });
     await page.locator('#restartRun').click();
     await overlay.waitFor({ state: 'hidden' });
+    assert.equal(await page.locator('#runSummary').isVisible(), false, 'starting a new run should clear the previous summary');
 
     assert.deepEqual(runtimeErrors, [], 'page should not emit uncaught JavaScript errors');
   } finally {
