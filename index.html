@@ -18,7 +18,7 @@
 .bottom{display:flex;align-items:end;justify-content:space-between;gap:12px}.tip{font-size:10px;line-height:1.7;letter-spacing:.08em;color:#a2bddb;text-shadow:0 2px 8px #000}.telemetry{font-size:9px;letter-spacing:.13em;color:#b9d5e9;background:#06162bbd;border:1px solid #4a789466;padding:8px 11px;border-radius:9px;backdrop-filter:blur(8px);font-variant-numeric:tabular-nums}.telemetry span{margin-left:12px;color:#83f5ff}.telemetry span.danger{color:#ff6b9d;text-shadow:0 0 12px #ff397788}
 #localSave{font-size:9px;color:#7b91ad;letter-spacing:.1em;margin-left:auto}
 .overlay{position:fixed;inset:0;display:grid;place-items:center;padding:20px;background:radial-gradient(ellipse at center,#08172c88,#02040bd1);backdrop-filter:blur(6px);z-index:4}.overlay[hidden]{display:none!important}
-.panel{width:min(490px,100%);padding:clamp(22px,5vw,36px);border:1px solid #4d7894aa;border-radius:22px;background:linear-gradient(145deg,#0b1b32f2,#080b1cf5);box-shadow:0 25px 100px #000b,0 0 55px #24dfff20;text-align:center}
+ .panel{width:min(560px,100%);max-height:calc(100vh - 40px);overflow-y:auto;padding:clamp(22px,5vw,36px);border:1px solid #4d7894aa;border-radius:22px;background:linear-gradient(145deg,#0b1b32f2,#080b1cf5);box-shadow:0 25px 100px #000b,0 0 55px #24dfff20;text-align:center}
 .kicker{font-size:9px;letter-spacing:.32em;color:var(--cyan);font-weight:900}h1{font-size:clamp(34px,8vw,58px);letter-spacing:-.065em;line-height:.95;margin:13px 0 10px}h1 span{color:var(--cyan);text-shadow:0 0 24px #5cf6ff77}
 .desc{color:#a5b8d2;font-size:13px;line-height:1.6;margin:0 auto 18px;max-width:370px}.control-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin:0 auto 20px;max-width:360px}.control-grid div{border:1px solid #304d69;border-radius:9px;padding:8px 5px;color:#aec5dc;font-size:9px;line-height:1.4}.control-grid b{display:block;color:#e4fbff;font-size:12px;letter-spacing:.12em;margin-bottom:3px}
 .start{pointer-events:auto;width:100%;padding:15px;border:0;border-radius:12px;background:linear-gradient(100deg,#59f6ff,#a4ffe3);color:#04101a;font-size:12px;font-weight:950;letter-spacing:.2em;box-shadow:0 7px 28px #5cf6ff33}.sub{font-size:9px;color:#7890ad;margin-top:12px;letter-spacing:.1em}
@@ -58,7 +58,8 @@
 .event-toast.visible{opacity:1;transform:translate(-50%,-50%) scale(1)}
 .event-toast[data-tone="danger"]{border-color:#ff6685;color:#ffd0de;background:#2a1021f0}
 .event-toast[data-tone="gold"]{border-color:#ffe28a;color:#fff0b8;background:#28200df0}
-.restart{pointer-events:auto;width:100%;margin-top:8px;padding:12px;border:1px solid #547797;border-radius:11px;background:#0b1a30;color:#c1d8ed;font-size:10px;font-weight:900;letter-spacing:.14em}
+ .restart{pointer-events:auto;width:100%;margin-top:8px;padding:12px;border:1px solid #547797;border-radius:11px;background:#0b1a30;color:#c1d8ed;font-size:10px;font-weight:900;letter-spacing:.14em}
+.run-summary{margin:16px 0 18px;text-align:left;border-top:1px solid #34516d;padding-top:14px}.summary-heading{font-size:9px;letter-spacing:.2em;color:var(--cyan);font-weight:950;margin-bottom:9px}.summary-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}.summary-stat{min-width:0;padding:9px 8px;border:1px solid #2e4c68;border-radius:9px;background:#061426aa}.summary-stat small{display:block;font-size:7px;letter-spacing:.12em;color:#8ba8c5;margin-bottom:5px}.summary-stat b{font-size:15px;color:#e9fbff;font-variant-numeric:tabular-nums}.achievement-list{list-style:none;margin:12px 0 0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.achievement-list li{position:relative;display:flex;flex-direction:column;gap:3px;padding:8px 9px;border:1px solid #35506a;border-radius:8px;background:#071426}.achievement-list li.earned{border-color:#8b7b48;background:#211c10}.achievement-list li b{font-size:9px;letter-spacing:.06em;color:#eafaff}.achievement-list li span{font-size:8px;line-height:1.4;color:#91a8c2}.achievement-list li small{font-size:7px;letter-spacing:.12em;color:#ffe28a}.achievement-list li.locked{opacity:.55}.run-summary[hidden]{display:none!important}@media(max-width:520px){.summary-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.achievement-list{grid-template-columns:1fr}.panel{max-height:calc(100vh - 24px)}}
 [hidden]{display:none!important}
 @media(max-width:520px){.view-switch{top:48px;left:10px}.view-switch button{font-size:8px;padding:8px 10px;min-height:32px}}
 @media(pointer:coarse){.touch-controls{display:flex;flex-direction:column}.tip{display:none}.bottom{justify-content:flex-end}.telemetry{margin-left:auto}.readout{min-width:65px;padding:7px 8px}}
@@ -107,6 +108,12 @@
   <div class="kicker" id="kicker">ETHERNET BACKBONE // ENVELOPE FLIGHT</div>
   <h1>NEON <span>DODGE</span></h1>
   <p class="desc" id="desc">You are inside the data packet. Pilot the envelope through a living Ethernet tunnel, avoid incoming traffic, skim past the walls and collect signal cores.</p>
+  <section class="run-summary" id="runSummary" hidden aria-label="Run statistics">
+   <div class="summary-heading">RUN PERFORMANCE</div>
+   <div class="summary-grid" id="summaryGrid"></div>
+   <div class="summary-heading" style="margin-top:14px">ACHIEVEMENT RECORD</div>
+   <ul class="achievement-list" id="achievementList"></ul>
+  </section>
   <div class="control-grid">
    <div><b>W / S</b>PITCH<br>NOSE FORWARD / BACK</div>
    <div><b>A / D</b>HEADING<br>STEER LEFT / RIGHT</div>
