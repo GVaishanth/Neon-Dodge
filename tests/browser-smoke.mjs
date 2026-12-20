@@ -126,3 +126,19 @@ test('touch layout exposes the on-screen flight controls', async () => {
     await context.close();
   }
 });
+
+test('legacy personal-best data is preserved during local-save migration', async () => {
+  const context = await browser.newContext({ viewport: { width: 900, height: 700 } });
+  const page = await context.newPage();
+  const runtimeErrors = [];
+  page.on('pageerror', error => runtimeErrors.push(error.message));
+  try {
+    await page.addInitScript(() => localStorage.setItem('nd-best', '4321'));
+    await page.goto('http://127.0.0.1:4173/', { waitUntil: 'networkidle', timeout: 45000 });
+    assert.equal(await page.locator('#best').textContent(), '4321');
+    assert.equal(await page.locator('#runSummary').isVisible(), false);
+    assert.deepEqual(runtimeErrors, []);
+  } finally {
+    await context.close();
+  }
+});
