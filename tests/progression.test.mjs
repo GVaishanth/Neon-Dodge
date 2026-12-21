@@ -53,3 +53,27 @@ test('invalid distances are rejected', () => {
     assert.throws(() => getProgressionState(distance), RangeError);
   }
 });
+
+test('difficulty multipliers remain monotonic and bounded across the full route', () => {
+  let previousSpeed = 0;
+  let previousSpawn = 0;
+  for (let distance = 0; distance <= LINK_PROGRESS_DISTANCE; distance += 10) {
+    const state = getProgressionState(distance);
+    assert.ok(state.speedMultiplier >= previousSpeed, 'speed must not decrease');
+    assert.ok(state.spawnRateMultiplier >= previousSpawn, 'spawn pressure must not decrease');
+    assert.ok(state.speedMultiplier <= 1.16);
+    assert.ok(state.spawnRateMultiplier <= 1.28);
+    assert.ok(state.tierProgress >= 0 && state.tierProgress <= 1);
+    previousSpeed = state.speedMultiplier;
+    previousSpawn = state.spawnRateMultiplier;
+  }
+});
+
+test('progression remains continuous immediately around every tier boundary', () => {
+  for (const boundary of [1200, 2400, 3600, 4800]) {
+    const before = getProgressionState(boundary - 0.001);
+    const at = getProgressionState(boundary);
+    assert.ok(Math.abs(at.speedMultiplier - before.speedMultiplier) < 0.00001);
+    assert.ok(Math.abs(at.spawnRateMultiplier - before.spawnRateMultiplier) < 0.00001);
+  }
+});

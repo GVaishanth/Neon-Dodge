@@ -109,3 +109,14 @@ test('rejects invalid run summaries', () => {
   assert.throws(() => saveFinishedRun(storage, run({ integrity: 101 })), TypeError);
   assert.throws(() => saveFinishedRun(storage, run({ distance: -1 })), TypeError);
 });
+
+test('versioned career record survives a storage round trip', () => {
+  const storage = memoryStorage();
+  saveFinishedRun(storage, run({ score: 1500, distance: 3100, completed: false }));
+  const restored = loadSaveData(storage);
+  assert.equal(restored.totalRuns, 1);
+  assert.equal(restored.bestScore, 1500);
+  assert.equal(restored.bestDistance, 3100);
+  assert.equal(restored.totalCores, 3);
+  assert.deepEqual(restored.unlockedAchievements, ['first-signal']);
+});

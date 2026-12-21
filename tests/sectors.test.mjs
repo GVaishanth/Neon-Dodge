@@ -56,3 +56,15 @@ test('rejects negative and non-finite distances', () => {
     assert.throws(() => getSectorState(distance), RangeError);
   }
 });
+
+test('sector palette transitions remain finite and bounded throughout the route', () => {
+  for (let distance = 0; distance <= 6000; distance += 5) {
+    const state = getSectorState(distance);
+    assert.ok(state.transitionProgress >= 0 && state.transitionProgress <= 1);
+    assert.ok(state.sectorProgress >= 0 && state.sectorProgress <= 1);
+    for (const color of Object.values(state.colors).flat()) {
+      assert.ok(Number.isInteger(color));
+      assert.ok(color >= 0 && color <= 0xffffff);
+    }
+  }
+});
