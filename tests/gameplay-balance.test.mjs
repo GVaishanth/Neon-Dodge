@@ -63,7 +63,7 @@ test('wall scrape damage is deterministic for an equivalent one-second contact w
   });
 
   for (const result of results) {
-    assert.equal(result.scrapePercent, 36);
+    assert.ok(Math.abs(result.scrapePercent - 36) < 1e-9);
     assert.ok(result.totalDamage > 0);
     assert.ok(result.integrity < 100);
   }
