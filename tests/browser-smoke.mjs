@@ -142,3 +142,38 @@ test('legacy personal-best data is preserved during local-save migration', async
     await context.close();
   }
 });
+
+test('desktop and mobile canvases remain within the viewport without horizontal overflow', async () => {
+  for (const viewport of [
+    { width: 1440, height: 900, isMobile: false },
+    { width: 768, height: 1024, isMobile: false },
+    { width: 390, height: 844, isMobile: true }
+  ]) {
+    const context = await browser.newContext({
+      viewport: { width: viewport.width, height: viewport.height },
+      deviceScaleFactor: 1,
+      isMobile: viewport.isMobile,
+      hasTouch: viewport.isMobile
+    });
+    const page = await context.newPage();
+    const runtimeErrors = [];
+    page.on('pageerror', error => runtimeErrors.push(error.message));
+    try {
+      await page.goto('http://127.0.0.1:4173/', { waitUntil: 'networkidle', timeout: 45000 });
+      const layout = await page.evaluate(() => ({
+        viewportWidth: document.documentElement.clientWidth,
+        scrollWidth: document.documentElement.scrollWidth,
+        canvasWidth: document.querySelector('#game canvas')?.getBoundingClientRect().width ?? 0,
+        canvasHeight: document.querySelector('#game canvas')?.getBoundingClientRect().height ?? 0,
+        viewportHeight: document.documentElement.clientHeight
+      }));
+      assert.ok(layout.canvasWidth > 0 && layout.canvasHeight > 0, 'canvas should have visible dimensions');
+      assert.ok(layout.canvasWidth <= layout.viewportWidth + 1, 'canvas should not exceed viewport width');
+      assert.ok(layout.scrollWidth <= layout.viewportWidth + 1, 'page should not overflow horizontally');
+      assert.ok(layout.canvasHeight <= layout.viewportHeight + 1, 'canvas should not exceed viewport height');
+      assert.deepEqual(runtimeErrors, [], 'layout validation should not produce browser errors');
+    } finally {
+      await context.close();
+    }
+  }
+});
