@@ -65,11 +65,11 @@ The automated unit and regression suite uses Node.js's built-in test runner:
 node --test tests/*.test.mjs
 ```
 
-The suite covers flight and collision logic, obstacle behavior, encounter-spacing rules, progression, sectors, run milestones/achievements, end-of-run summaries, local-save migration, corrupted data recovery, and storage failures.
+The suite covers flight and collision logic, obstacle behavior, encounter-spacing rules, progression and sector boundary continuity, run milestones/achievements, end-of-run summaries, local-save migration, corrupted data recovery, storage failures, and career-save round trips.
 
 ### Browser QA
 
-The Chromium smoke suite checks that the WebGL 2 game starts, camera and hitbox controls respond, pause/resume/restart work, and the mobile layout exposes all six flight controls. It also fails on uncaught browser JavaScript errors.
+The Chromium smoke suite checks WebGL 2 startup, camera and hitbox controls, pause/resume/restart, personal-best migration, desktop/tablet/mobile canvas sizing, horizontal overflow, and uncaught browser JavaScript errors. Regression tests also sweep progression multipliers and sector palette values across the full route and verify career-save round trips.
 
 To run it locally, install Playwright and its Chromium browser:
 
