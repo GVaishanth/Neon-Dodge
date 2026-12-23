@@ -67,6 +67,16 @@ node --test tests/*.test.mjs
 
 The suite covers flight and collision logic, obstacle behavior, encounter-spacing rules, progression and sector boundary continuity, run milestones/achievements, end-of-run summaries, local-save migration, corrupted data recovery, storage failures, and career-save round trips.
 
+### Gameplay feel regression baseline
+
+The P04.1 baseline suite compares flight response and sustained wall-scrape damage at 30, 60, and 120 Hz. It checks bounded flight angles, self-levelling after input release, and near-equivalent damage over an equal one-second contact window. These checks protect deterministic behavior across common frame rates; they do not establish subjective handling quality or replace hands-on playtesting.
+
+Run the complete suite with:
+
+```bash
+node --test tests/*.test.mjs
+```
+
 ### Browser QA
 
 The Chromium smoke suite checks WebGL 2 startup, camera and hitbox controls, pause/resume/restart, personal-best migration, desktop/tablet/mobile canvas sizing, horizontal overflow, and uncaught browser JavaScript errors. Regression tests also sweep progression multipliers and sector palette values across the full route and verify career-save round trips.
