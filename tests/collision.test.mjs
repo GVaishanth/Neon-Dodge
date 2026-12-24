@@ -15,7 +15,8 @@ import {
   obbIntersectsObb,
   obbIntersectsAabb,
   sphereIntersectsObb,
-  obbRadiusInDirection
+  obbRadiusInDirection,
+  sweptObbIntersectsObb
 } from '../collision.mjs';
 
 test('player POV box is centred at the camera station on the cable path', () => {
@@ -138,4 +139,35 @@ test('wall clearance uses the oriented envelope projection', () => {
   const envelope = { center: { x: 0, y: 0, z: 0 }, halfSize: ENVELOPE_HALF_SIZE, axes: identityAxes };
   assert.equal(obbRadiusInDirection(envelope, { x: 1, y: 0, z: 0 }), ENVELOPE_HALF_SIZE.x);
   assert.equal(obbRadiusInDirection(envelope, { x: 0, y: 1, z: 0 }), ENVELOPE_HALF_SIZE.y);
+});
+
+const sweepBox = (z, x = 0) => ({
+  center: { x, y: 0, z },
+  halfSize: { x: 0.12, y: 0.12, z: 0.12 },
+  axes: identityAxes
+});
+
+test('swept OBB detects a thin obstacle crossed between two clear frame positions', () => {
+  const start = sweepBox(-2);
+  const end = sweepBox(2);
+  const obstacle = sweepBox(0);
+  assert.equal(obbIntersectsObb(start, obstacle), false);
+  assert.equal(obbIntersectsObb(end, obstacle), false);
+  assert.equal(sweptObbIntersectsObb(start, end, obstacle), true);
+});
+
+test('swept OBB rejects a path that passes beside an obstacle', () => {
+  const start = sweepBox(-2);
+  const end = sweepBox(2);
+  const obstacle = sweepBox(0, 1.5);
+  assert.equal(sweptObbIntersectsObb(start, end, obstacle), false);
+});
+
+test('swept OBB includes endpoint contact and validates its sample spacing', () => {
+  const start = sweepBox(-1);
+  const end = sweepBox(0);
+  const obstacle = sweepBox(0);
+  assert.equal(sweptObbIntersectsObb(start, end, obstacle), true);
+  assert.throws(() => sweptObbIntersectsObb(start, end, obstacle, 0), RangeError);
+  assert.throws(() => sweptObbIntersectsObb(start, end, obstacle, Number.NaN), RangeError);
 });
