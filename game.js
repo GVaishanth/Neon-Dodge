@@ -6,7 +6,8 @@ import {
   CORE_HIT_RADIUS,
   obbIntersectsObb,
   sphereIntersectsObb,
-  obbRadiusInDirection
+  obbRadiusInDirection,
+  sweptObbIntersectsObb
 } from './collision.mjs';
 import { createFlightState, stepFlight } from './flight.mjs';
 import { rand } from './game-utils.mjs';
@@ -1179,6 +1180,8 @@ function update(dt) {
       object.panels.forEach(panel => panel.material.emissive.setHex(tint));
     }
   });
+  const previousPlayerBox = createPlayerBox();
+  const previousPlayerZ = player.z;
   const progressionAtFrameStart = getProgressionState(player.z);
   const travel = (FORWARD_SPEED + Math.min(7, elapsed * 0.055)) * progressionAtFrameStart.speedMultiplier;
   stepFlight(player.flight, readFlightInput(), dt);
@@ -1266,6 +1269,7 @@ function update(dt) {
     return;
   }
 
+  const sweepDistance = Math.abs(player.z - previousPlayerZ);
   for (const object of objects) {
     if (object.status !== 'active') continue;
     const objectFrame = frameAt(Math.min(LINK_LENGTH - 8, object.z));
@@ -1277,14 +1281,14 @@ function update(dt) {
 
     const relativeZ = object.z - player.z;
     const collision = object.type === 'rotating-gate'
-      ? Math.abs(relativeZ) < 0.7 && createRotatingGateCollisionBoxes(object).some(bar => obbIntersectsObb(playerBox, bar))
+      ? Math.abs(relativeZ) < 0.7 + sweepDistance && createRotatingGateCollisionBoxes(object).some(bar => sweptObbIntersectsObb(previousPlayerBox, playerBox, bar))
       : object.type === 'laser-barrier'
-        ? Boolean(object.active) && Math.abs(relativeZ) < 0.7 && obbIntersectsObb(playerBox, createLaserBarrierCollisionBox(object, getLaserBarrierState(object.age, object.phaseOffset)))
+        ? Boolean(object.active) && Math.abs(relativeZ) < 0.7 + sweepDistance && sweptObbIntersectsObb(previousPlayerBox, playerBox, createLaserBarrierCollisionBox(object, getLaserBarrierState(object.age, object.phaseOffset)))
         : object.type === 'rotating-turbine'
-          ? Math.abs(relativeZ) < 0.7 && createRotatingTurbineCollisionBoxes(object).some(blade => obbIntersectsObb(playerBox, blade))
+          ? Math.abs(relativeZ) < 0.7 + sweepDistance && createRotatingTurbineCollisionBoxes(object).some(blade => sweptObbIntersectsObb(previousPlayerBox, playerBox, blade))
           : object.type === 'closing-wall'
-            ? Math.abs(relativeZ) < 0.7 && createClosingWallCollisionBoxes(object, { openHeight: object.openHeight }).some(panel => obbIntersectsObb(playerBox, panel))
-            : Math.abs(relativeZ) < 5.5 && obbIntersectsObb(playerBox, createObstacleBox(object));
+            ? Math.abs(relativeZ) < 0.7 + sweepDistance && createClosingWallCollisionBoxes(object, { openHeight: object.openHeight }).some(panel => sweptObbIntersectsObb(previousPlayerBox, playerBox, panel))
+            : Math.abs(relativeZ) < 5.5 + sweepDistance && sweptObbIntersectsObb(previousPlayerBox, playerBox, createObstacleBox(object));
     if (collision) {
       resolveObstacle(obstacleSystem, object.id, 'collided');
       const damage = object.type === 'rotating-gate' ? 28 : object.type === 'laser-barrier' ? 24 : object.type === 'rotating-turbine' ? 30 : object.type === 'closing-wall' ? 26 : (object.fast ? 38 : 32);
