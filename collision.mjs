@@ -152,3 +152,37 @@ export function clampToRadius(x, y, maxRadius = PLAYER_POV.maxCenterRadius) {
   const scale = maxRadius / radius;
   return { x: x * scale, y: y * scale };
 }
+
+/**
+ * Tests the path between two player OBB positions against a stationary OBB.
+ * Substeps are based on travel distance so a fast frame cannot skip a thin
+ * obstacle. The current orientation is used for each sample; frame-to-frame
+ * attitude changes are small because the flight integrator clamps its timestep.
+ */
+export function sweptObbIntersectsObb(start, end, target, maxStep = 0.2) {
+  if (!Number.isFinite(maxStep) || maxStep <= 0) {
+    throw new RangeError('Sweep step must be a finite positive number');
+  }
+  const delta = {
+    x: end.center.x - start.center.x,
+    y: end.center.y - start.center.y,
+    z: end.center.z - start.center.z
+  };
+  const distance = Math.hypot(delta.x, delta.y, delta.z);
+  const steps = Math.max(1, Math.ceil(distance / maxStep));
+
+  for (let index = 0; index <= steps; index += 1) {
+    const amount = index / steps;
+    const sample = {
+      center: {
+        x: start.center.x + delta.x * amount,
+        y: start.center.y + delta.y * amount,
+        z: start.center.z + delta.z * amount
+      },
+      halfSize: end.halfSize,
+      axes: end.axes
+    };
+    if (obbIntersectsObb(sample, target)) return true;
+  }
+  return false;
+}

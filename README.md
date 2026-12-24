@@ -67,6 +67,12 @@ node --test tests/*.test.mjs
 
 The suite covers flight and collision logic, obstacle behavior, encounter-spacing rules, progression and sector boundary continuity, run milestones/achievements, end-of-run summaries, local-save migration, corrupted data recovery, storage failures, and career-save round trips.
 
+### Collision fairness and high-speed pass-through protection
+
+Obstacle collision checks sweep the envelope between its previous and current frame positions using bounded spatial substeps. The broadphase range expands with frame travel so a fast frame cannot skip a thin encounter's narrow collision window. Regression tests cover a thin obstacle crossed between two non-overlapping endpoints and a path that safely misses beside it.
+
+This is discrete swept-position sampling with the current frame orientation, not a full continuous rigid-body solver. It reduces translation tunneling at the game's bounded frame step; it does not replace manual collision validation across real devices.
+
 ### Gameplay feel regression baseline
 
 The P04.1 baseline suite compares flight response and sustained wall-scrape damage at 30, 60, and 120 Hz. It checks bounded flight angles, self-levelling after input release, and near-equivalent damage over an equal one-second contact window. These checks protect deterministic behavior across common frame rates; they do not establish subjective handling quality or replace hands-on playtesting.
