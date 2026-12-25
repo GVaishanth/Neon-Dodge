@@ -5,7 +5,7 @@ export const IMPACT_FEEDBACK_LEVELS = Object.freeze({
 });
 
 export function createImpactFeedback() {
-  return { severity: 'light', intensity: 0, remaining: 0, duration: 0 };
+  return { severity: 'light', intensity: 0, peakIntensity: 0, remaining: 0, duration: 0 };
 }
 
 /** Start a brief visual response for damage already accepted by gameplay. */
@@ -18,7 +18,8 @@ export function triggerImpactFeedback(state, damage) {
   const severity = damage >= 32 ? 'heavy' : damage >= 24 ? 'medium' : 'light';
   const profile = IMPACT_FEEDBACK_LEVELS[severity];
   state.severity = severity;
-  state.intensity = Math.max(state.intensity, profile.intensity);
+  state.peakIntensity = Math.max(state.intensity, profile.intensity);
+  state.intensity = state.peakIntensity;
   state.duration = profile.duration;
   state.remaining = profile.duration;
   return state;
@@ -31,7 +32,7 @@ export function tickImpactFeedback(state, deltaTime) {
   }
   state.remaining = Math.max(0, state.remaining - deltaTime);
   state.intensity = state.duration > 0
-    ? (state.remaining / state.duration) * state.intensity
+    ? (state.remaining / state.duration) * state.peakIntensity
     : 0;
   if (state.remaining === 0) state.intensity = 0;
   return { severity: state.severity, intensity: state.intensity, remaining: state.remaining };
