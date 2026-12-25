@@ -43,7 +43,7 @@ test('a new impact refreshes feedback without lowering its visible peak', () => 
   tickImpactFeedback(state, 0.2);
   const before = state.intensity;
   triggerImpactFeedback(state, 24);
-  assert.equal(state.intensity, before);
+  assert.equal(state.intensity, Math.max(before, 0.34));
   assert.equal(state.severity, 'medium');
   assert.equal(state.remaining, 0.32);
 });
