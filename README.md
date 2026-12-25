@@ -73,6 +73,10 @@ Obstacle collision checks sweep the envelope between its previous and current fr
 
 This is discrete swept-position sampling with the current frame orientation, not a full continuous rigid-body solver. It reduces translation tunneling at the game's bounded frame step; it does not replace manual collision validation across real devices.
 
+### Collision impact feedback
+
+Accepted collision damage triggers a brief severity-tinted screen flash. Light, medium, and heavy impacts use distinct peak intensities and fade durations; the response is driven by simulation delta time and does not alter collision detection, integrity loss, cooldowns, or handling. Unit tests cover severity thresholds, invalid inputs, retriggering, and fade completion.
+
 ### Gameplay feel regression baseline
 
 The P04.1 baseline suite compares flight response and sustained wall-scrape damage at 30, 60, and 120 Hz. It checks bounded flight angles, self-levelling after input release, and near-equivalent damage over an equal one-second contact window. These checks protect deterministic behavior across common frame rates; they do not establish subjective handling quality or replace hands-on playtesting.
