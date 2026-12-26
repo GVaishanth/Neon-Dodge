@@ -1,8 +1,4 @@
 import * as THREE from 'three';
-import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
-import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import {
   ENVELOPE_BASE_HALF_SIZE,
   ENVELOPE_HALF_SIZE,
@@ -78,18 +74,46 @@ const graphicsProfile = getGraphicsProfile({
   devicePixelRatio,
   saveData: navigator.connection?.saveData === true
 });
-const composer = new EffectComposer(renderer);
-composer.setPixelRatio(Math.min(devicePixelRatio, graphicsProfile.renderScale));
-composer.addPass(new RenderPass(scene, camera));
-composer.addPass(new UnrealBloomPass(
-  new THREE.Vector2(innerWidth, innerHeight),
-  graphicsProfile.bloomStrength,
-  graphicsProfile.bloomRadius,
-  graphicsProfile.bloomThreshold
-));
-composer.addPass(new OutputPass());
-renderer.domElement.dataset.graphicsPipeline = 'aces-bloom';
+let composer = null;
+let bloomPass = null;
+const hdrBloomSupported = supportsHdrBloom(renderer.getContext());
+
+if (hdrBloomSupported) {
+  try {
+    const [
+      { EffectComposer },
+      { RenderPass },
+      { UnrealBloomPass },
+      { OutputPass }
+    ] = await Promise.all([
+      import('three/addons/postprocessing/EffectComposer.js'),
+      import('three/addons/postprocessing/RenderPass.js'),
+      import('three/addons/postprocessing/UnrealBloomPass.js'),
+      import('three/addons/postprocessing/OutputPass.js')
+    ]);
+
+    composer = new EffectComposer(renderer);
+    composer.setPixelRatio(Math.min(renderer.getPixelRatio(), graphicsProfile.renderScale));
+    composer.addPass(new RenderPass(scene, camera));
+    bloomPass = new UnrealBloomPass(
+      new THREE.Vector2(innerWidth, innerHeight),
+      graphicsProfile.bloomStrength,
+      graphicsProfile.bloomRadius,
+      graphicsProfile.bloomThreshold
+    );
+    composer.addPass(bloomPass);
+    composer.addPass(new OutputPass());
+  } catch (error) {
+    composer?.dispose();
+    composer = null;
+    bloomPass = null;
+    console.warn('HDR bloom unavailable; using direct rendering.', error);
+  }
+}
+
+renderer.domElement.dataset.graphicsPipeline = composer ? 'aces-hdr-bloom' : 'direct-fallback';
 renderer.domElement.dataset.graphicsQuality = graphicsProfile.quality;
+renderer.domElement.dataset.hdrFloatTargets = String(hdrBloomSupported);
 root.appendChild(renderer.domElement);
 
 scene.add(new THREE.HemisphereLight(0x8bdfff, 0x100a2a, 1.25));
@@ -1508,13 +1532,31 @@ function update(dt) {
   }
 }
 
+function renderFrame() {
+  if (!composer) {
+    renderer.render(scene, camera);
+    return;
+  }
+
+  try {
+    composer.render();
+  } catch (error) {
+    console.warn('HDR bloom render failed; switching to direct rendering.', error);
+    composer.dispose();
+    composer = null;
+    bloomPass = null;
+    renderer.domElement.dataset.graphicsPipeline = 'direct-fallback';
+    renderer.render(scene, camera);
+  }
+}
+
 function loop(now) {
   if (!running) return;
   const dt = Math.min(0.04, (now - last) / 1000 || 0);
   last = now;
   update(dt);
   if (running) {
-    composer.render();
+    renderFrame();
     requestAnimationFrame(loop);
   }
 }
@@ -1523,7 +1565,7 @@ function resize() {
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight);
-  composer.setSize(innerWidth, innerHeight);
+  composer?.setSize(innerWidth, innerHeight);
 }
 addEventListener('resize', resize);
 composer.render();
