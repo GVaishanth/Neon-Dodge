@@ -1,4 +1,8 @@
 import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import {
   ENVELOPE_BASE_HALF_SIZE,
   ENVELOPE_HALF_SIZE,
@@ -40,6 +44,7 @@ import { getProgressionState } from './progression.mjs';
 import { getSectorState } from './sectors.mjs';
 import { createRunProgressState, advanceRunProgress, recordRunEvent, finishRunProgress, getRunProgressView, RUN_ACHIEVEMENTS } from './run-progress.mjs';
 import { getRunSummary } from './run-summary.mjs';
+import { getGraphicsProfile } from './graphics-settings.mjs';
 import { loadSaveData, saveFinishedRun } from './local-save.mjs';
 
 function getBrowserStorage() {
@@ -66,6 +71,25 @@ renderer.setPixelRatio(Math.min(devicePixelRatio, 1.8));
 renderer.setSize(innerWidth, innerHeight);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.28;
+
+const graphicsProfile = getGraphicsProfile({
+  deviceMemory: navigator.deviceMemory,
+  hardwareConcurrency: navigator.hardwareConcurrency,
+  devicePixelRatio,
+  saveData: navigator.connection?.saveData === true
+});
+const composer = new EffectComposer(renderer);
+composer.setPixelRatio(Math.min(devicePixelRatio, graphicsProfile.renderScale));
+composer.addPass(new RenderPass(scene, camera));
+composer.addPass(new UnrealBloomPass(
+  new THREE.Vector2(innerWidth, innerHeight),
+  graphicsProfile.bloomStrength,
+  graphicsProfile.bloomRadius,
+  graphicsProfile.bloomThreshold
+));
+composer.addPass(new OutputPass());
+renderer.domElement.dataset.graphicsPipeline = 'aces-bloom';
+renderer.domElement.dataset.graphicsQuality = graphicsProfile.quality;
 root.appendChild(renderer.domElement);
 
 scene.add(new THREE.HemisphereLight(0x8bdfff, 0x100a2a, 1.25));
@@ -1490,7 +1514,7 @@ function loop(now) {
   last = now;
   update(dt);
   if (running) {
-    renderer.render(scene, camera);
+    composer.render();
     requestAnimationFrame(loop);
   }
 }
@@ -1499,6 +1523,7 @@ function resize() {
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight);
+  composer.setSize(innerWidth, innerHeight);
 }
 addEventListener('resize', resize);
-renderer.render(scene, camera);
+composer.render();

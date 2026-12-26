@@ -1,0 +1,53 @@
+const PROFILES = Object.freeze({
+  low: Object.freeze({
+    quality: 'low',
+    bloomStrength: 0.3,
+    bloomRadius: 0.36,
+    bloomThreshold: 0.86,
+    renderScale: 1
+  }),
+  balanced: Object.freeze({
+    quality: 'balanced',
+    bloomStrength: 0.43,
+    bloomRadius: 0.42,
+    bloomThreshold: 0.8,
+    renderScale: 1.2
+  }),
+  high: Object.freeze({
+    quality: 'high',
+    bloomStrength: 0.56,
+    bloomRadius: 0.48,
+    bloomThreshold: 0.75,
+    renderScale: 1.5
+  })
+});
+
+function positiveNumber(value, fallback) {
+  return typeof value === 'number' && Number.isFinite(value) && value > 0
+    ? value
+    : fallback;
+}
+
+/**
+ * Selects a conservative bloom profile from browser-exposed device hints.
+ * These hints are advisory; the profile never changes simulation or gameplay.
+ */
+export function getGraphicsProfile({
+  deviceMemory,
+  hardwareConcurrency,
+  devicePixelRatio,
+  saveData = false
+} = {}) {
+  const memory = positiveNumber(deviceMemory, 4);
+  const cores = positiveNumber(hardwareConcurrency, 4);
+  const pixelRatio = positiveNumber(devicePixelRatio, 1);
+
+  let quality = 'balanced';
+  if (saveData === true || memory <= 2 || cores <= 2 || pixelRatio >= 3.5) {
+    quality = 'low';
+  } else if (memory >= 8 && cores >= 8 && pixelRatio <= 2) {
+    quality = 'high';
+  }
+
+  return PROFILES[quality];
+}

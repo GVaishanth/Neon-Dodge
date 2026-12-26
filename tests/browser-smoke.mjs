@@ -39,13 +39,17 @@ test('game loads, renders, and supports the core run controls', async () => {
         width: canvas.width,
         height: canvas.height,
         webgl2: Boolean(gl),
-        contextLost: gl ? gl.isContextLost() : true
+        contextLost: gl ? gl.isContextLost() : true,
+        graphicsPipeline: canvas.dataset.graphicsPipeline,
+        graphicsQuality: canvas.dataset.graphicsQuality
       };
     });
 
     assert.ok(renderState.width > 0 && renderState.height > 0, 'renderer canvas should have a non-zero drawing buffer');
     assert.equal(renderState.webgl2, true, 'WebGL 2 context should be available');
     assert.equal(renderState.contextLost, false, 'WebGL context should remain available');
+    assert.equal(renderState.graphicsPipeline, 'aces-bloom', 'HDR bloom post-processing pipeline should initialize');
+    assert.match(renderState.graphicsQuality, /^(low|balanced|high)$/, 'graphics profile should resolve to a supported quality tier');
 
     const overlay = page.locator('#overlay');
     assert.equal(await overlay.isVisible(), true, 'start overlay should be visible before a run');
