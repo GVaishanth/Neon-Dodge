@@ -22,6 +22,7 @@ NEON DODGE is a browser-based 3D arcade flight game. You control a steerable dat
 - **Encounter scheduling:** A shared spacing policy prevents set-piece encounters from spawning too close together.
 - **Distance-based progression:** Five link tiers increase flight speed and hazard spawn pressure as the packet advances toward the 6 km destination.
 - **Sector environments:** Five themed tunnel sectors progressively shift the tunnel's lighting, signal colours, and atmosphere with a short cross-fade at each distance boundary.
+- **HDR neon bloom:** Emissive tunnel channels, packet details, and hazards receive a post-processing glow, with render quality selected from available device capabilities.
 - **Run milestones and achievements:** Five route checkpoints, a live run objective, and six run-scoped achievements for collection, precision, hazard clears, clean travel, and route completion.
 - **Run performance summary:** End-of-run statistics show distance, score, remaining integrity, collected cores, near misses, cleared encounters, checkpoints, and the full unlocked/locked achievement record.
 - **Local career saves:** Versioned browser storage tracks total runs, completed links, career-best score, farthest distance, cumulative distance and event totals, and achievements unlocked across runs. Existing `nd-best` personal-best data is migrated automatically.
@@ -111,6 +112,7 @@ GitHub Actions runs this browser suite alongside the unit tests on pushes and pu
 
 - JavaScript ES modules
 - Three.js 0.160.0, loaded from jsDelivr through an import map
+- Three.js post-processing via EffectComposer, UnrealBloomPass, and OutputPass
 - Node.js built-in test runner
 - Playwright with Chromium for browser smoke tests
 - GitHub Actions for automated checks and GitHub Pages deployment
@@ -128,5 +130,7 @@ Career data is stored locally in the browser using versioned `localStorage` (`nd
 ## Project notes
 
 - Collision and flight-control logic are kept separate from rendering.
+- HDR bloom is a presentation-only render pass; it does not change collision geometry or gameplay state.
+- Bloom render-target resolution is capped by a hardware-aware graphics profile to limit fill-rate cost.
 - Obstacle collision volumes are designed to follow their visible geometry.
 - The game does not include KUMODeck SDK integration, cloud saves, or KUMODeck files.
