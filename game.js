@@ -40,7 +40,7 @@ import { getProgressionState } from './progression.mjs';
 import { getSectorState } from './sectors.mjs';
 import { createRunProgressState, advanceRunProgress, recordRunEvent, finishRunProgress, getRunProgressView, RUN_ACHIEVEMENTS } from './run-progress.mjs';
 import { getRunSummary } from './run-summary.mjs';
-import { getGraphicsProfile } from './graphics-settings.mjs';
+import { getGraphicsProfile, supportsHdrBloom } from './graphics-settings.mjs';
 import { loadSaveData, saveFinishedRun } from './local-save.mjs';
 
 function getBrowserStorage() {
@@ -1568,4 +1568,4 @@ function resize() {
   composer?.setSize(innerWidth, innerHeight);
 }
 addEventListener('resize', resize);
-composer.render();
+renderFrame();
