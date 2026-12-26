@@ -51,3 +51,16 @@ export function getGraphicsProfile({
 
   return PROFILES[quality];
 }
+
+/**
+ * The bloom chain uses HalfFloatType render targets. WebGL 2 requires
+ * EXT_color_buffer_float for those targets to be framebuffer-renderable.
+ */
+export function supportsHdrBloom(gl) {
+  if (!gl || typeof gl.getExtension !== 'function') return false;
+  try {
+    return Boolean(gl.getExtension('EXT_color_buffer_float'));
+  } catch {
+    return false;
+  }
+}
