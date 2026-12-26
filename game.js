@@ -10,6 +10,7 @@ import {
   sweptObbIntersectsObb
 } from './collision.mjs';
 import { createFlightState, stepFlight } from './flight.mjs';
+import { createImpactFeedback, triggerImpactFeedback, tickImpactFeedback } from './impact-feedback.mjs';
 import { rand } from './game-utils.mjs';
 import {
   createGameplayState,
@@ -453,6 +454,7 @@ let hitboxBeforeFirstPerson = false;
 let viewMode = 'third';
 let wallClearance = 99;
 let gameplayState = createGameplayState();
+let impactFeedback = createImpactFeedback();
 let runProgressState = createRunProgressState();
 let paused = false;
 let eventUntil = 0;
@@ -810,6 +812,8 @@ function start() {
   closingWallSpawn = 21.0;
   coreSpawn = 2.5;
   gameplayState = createGameplayState();
+  impactFeedback = createImpactFeedback();
+  $('impactFlash').style.opacity = '0';
   runProgressState = createRunProgressState();
   eventUntil = 0;
   paused = false;
@@ -1151,6 +1155,9 @@ function createObstacleBox(object) {
 }
 
 function update(dt) {
+  const feedback = tickImpactFeedback(impactFeedback, dt);
+  $('impactFlash').style.opacity = String(feedback.intensity);
+  $('impactFlash').dataset.severity = feedback.severity;
   elapsed += dt;
   tickGameplayState(gameplayState, dt);
   tickObstacleSystem(obstacleSystem, dt, object => {
@@ -1294,7 +1301,10 @@ function update(dt) {
       const damage = object.type === 'rotating-gate' ? 28 : object.type === 'laser-barrier' ? 24 : object.type === 'rotating-turbine' ? 30 : object.type === 'closing-wall' ? 26 : (object.fast ? 38 : 32);
       const impact = applyDamage(gameplayState, damage);
       const impactLabel = object.type === 'rotating-gate' ? 'GATE IMPACT' : object.type === 'laser-barrier' ? 'LASER STRIKE' : object.type === 'rotating-turbine' ? 'TURBINE STRIKE' : object.type === 'closing-wall' ? 'WALL COLLISION' : 'DATA IMPACT';
-      if (impact.applied > 0) announceEvent(impactLabel + ' · −' + impact.applied + '%', 'danger');
+      if (impact.applied > 0) {
+        triggerImpactFeedback(impactFeedback, impact.applied);
+        announceEvent(impactLabel + ' · −' + impact.applied + '%', 'danger');
+      }
       if (impact.destroyed) {
         const detail = object.type === 'rotating-gate' ? 'The rotating data gate shattered the envelope.' : object.type === 'laser-barrier' ? 'An active laser barrier burned through the envelope.' : object.type === 'rotating-turbine' ? 'A rotating turbine blade shattered the envelope.' : object.type === 'closing-wall' ? 'A closing tunnel wall crushed the envelope.' : 'An incoming data packet shattered the envelope.';
         finish('destroyed', detail);
