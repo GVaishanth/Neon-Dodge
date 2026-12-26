@@ -53,3 +53,23 @@ test('invalid capability hints fall back safely instead of producing invalid val
     if (typeof value === 'number') assert.ok(Number.isFinite(value) && value > 0);
   }
 });
+
+test('rejects HDR bloom when no WebGL context is available', async () => {
+  const { supportsHdrBloom } = await import('../graphics-settings.mjs');
+  assert.equal(supportsHdrBloom(null), false);
+  assert.equal(supportsHdrBloom({}), false);
+});
+
+test('requires the WebGL 2 floating-point color-buffer extension for HDR bloom', async () => {
+  const { supportsHdrBloom } = await import('../graphics-settings.mjs');
+  const supported = { getExtension: name => name === 'EXT_color_buffer_float' ? {} : null };
+  const unsupported = { getExtension: () => null };
+
+  assert.equal(supportsHdrBloom(supported), true);
+  assert.equal(supportsHdrBloom(unsupported), false);
+});
+
+test('treats extension-query failures as an unsupported HDR path', async () => {
+  const { supportsHdrBloom } = await import('../graphics-settings.mjs');
+  assert.equal(supportsHdrBloom({ getExtension: () => { throw new Error('blocked'); } }), false);
+});
