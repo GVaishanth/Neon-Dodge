@@ -130,7 +130,9 @@ Career data is stored locally in the browser using versioned `localStorage` (`nd
 ## Project notes
 
 - Collision and flight-control logic are kept separate from rendering.
-- HDR bloom is a presentation-only render pass; it does not change collision geometry or gameplay state.
-- Bloom render-target resolution is capped by a hardware-aware graphics profile to limit fill-rate cost.
+- HDR bloom uses Three.js r160's HalfFloatType EffectComposer targets, UnrealBloomPass, and OutputPass so emissive radiance is preserved before the final ACES/output transform.
+- The bloom path is enabled only when WebGL 2 exposes `EXT_color_buffer_float`; failed module loading or render initialization falls back to direct scene rendering.
+- The composer pixel ratio is capped by a conservative hardware-aware profile. This is a resolution cap, not a measured GPU benchmark.
+- HDR bloom is presentation-only; it does not change collision geometry, simulation timing, or gameplay state.
 - Obstacle collision volumes are designed to follow their visible geometry.
 - The game does not include KUMODeck SDK integration, cloud saves, or KUMODeck files.
