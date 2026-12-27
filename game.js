@@ -65,6 +65,9 @@ const camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.08, 5
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 1.8));
 renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.autoUpdate = true;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.28;
 
@@ -116,7 +119,39 @@ renderer.domElement.dataset.graphicsQuality = graphicsProfile.quality;
 renderer.domElement.dataset.hdrFloatTargets = String(hdrBloomSupported);
 root.appendChild(renderer.domElement);
 
+const shadowLight = new THREE.DirectionalLight(0x9ccfff, 0.55);
+shadowLight.castShadow = true;
+shadowLight.shadow.mapSize.set(graphicsProfile.shadowMapSize, graphicsProfile.shadowMapSize);
+shadowLight.shadow.camera.left = -graphicsProfile.shadowExtent;
+shadowLight.shadow.camera.right = graphicsProfile.shadowExtent;
+shadowLight.shadow.camera.top = graphicsProfile.shadowExtent;
+shadowLight.shadow.camera.bottom = -graphicsProfile.shadowExtent;
+shadowLight.shadow.camera.near = 0.1;
+shadowLight.shadow.camera.far = graphicsProfile.shadowDistance;
+shadowLight.shadow.bias = -0.00018;
+shadowLight.shadow.normalBias = 0.035;
+shadowLight.shadow.radius = 2;
+shadowLight.shadow.autoUpdate = true;
+shadowLight.shadow.camera.updateProjectionMatrix();
+scene.add(shadowLight, shadowLight.target);
+
+renderer.domElement.dataset.shadowMapping = 'directional-pcf-soft';
+renderer.domElement.dataset.shadowMapSize = String(graphicsProfile.shadowMapSize);
+renderer.domElement.dataset.shadowDistance = String(graphicsProfile.shadowDistance);
+
 scene.add(new THREE.HemisphereLight(0x8bdfff, 0x100a2a, 1.25));
+
+function updateShadowLight(worldPosition, upWorld, forwardWorld) {
+  shadowLight.position.copy(worldPosition)
+    .addScaledVector(upWorld, graphicsProfile.shadowLift)
+    .addScaledVector(forwardWorld, graphicsProfile.shadowForwardOffset);
+  shadowLight.target.position.copy(worldPosition);
+  shadowLight.shadow.camera.up.copy(upWorld);
+  shadowLight.target.updateMatrixWorld(true);
+  shadowLight.updateMatrixWorld(true);
+}
+
+
 const keyLight = new THREE.PointLight(0x36dfff, 42, 100);
 const glowLight = new THREE.PointLight(0x9b43ff, 18, 65);
 scene.add(keyLight, glowLight);
@@ -197,6 +232,7 @@ const cable = new THREE.Mesh(
   buildTunnelSurface(5.56, 5.02, LINK_LENGTH, 80),
   new THREE.MeshStandardMaterial({ color: 0x101c30, metalness: 0.72, roughness: 0.4, side: THREE.DoubleSide, emissive: 0x061327, emissiveIntensity: 0.75 })
 );
+cable.receiveShadow = true;
 scene.add(cable);
 const innerShell = new THREE.Mesh(
   buildTunnelSurface(5.2, 4.68, LINK_LENGTH, 80),
@@ -255,10 +291,12 @@ function buildWallPanels() {
   geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
   geometry.setIndex(indices);
   geometry.computeVertexNormals();
-  scene.add(new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({
+  const wallPanelMesh = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({
     vertexColors: true, metalness: 0.68, roughness: 0.48, side: THREE.DoubleSide,
     emissive: 0x071421, emissiveIntensity: 0.45
-  })));
+  }));
+  wallPanelMesh.receiveShadow = true;
+  scene.add(wallPanelMesh);
 
   const seamGeometry = new THREE.BufferGeometry();
   seamGeometry.setAttribute('position', new THREE.Float32BufferAttribute(seamPositions, 3));
@@ -375,6 +413,8 @@ function buildEnvelope() {
     color: 0x123653, emissive: 0x06243e, emissiveIntensity: 1.05,
     metalness: 0.76, roughness: 0.26
   }));
+  body.castShadow = true;
+  body.receiveShadow = true;
   craft.add(body);
 
   const face = new THREE.Mesh(
@@ -382,6 +422,8 @@ function buildEnvelope() {
     new THREE.MeshStandardMaterial({ color: 0x0a263e, emissive: 0x062b46, emissiveIntensity: 0.8, metalness: 0.54, roughness: 0.3, side: THREE.DoubleSide })
   );
   face.position.z = depth / 2 + 0.043;
+  face.castShadow = true;
+  face.receiveShadow = true;
   craft.add(face);
 
   const flapShape = new THREE.Shape();
@@ -394,6 +436,8 @@ function buildEnvelope() {
     new THREE.MeshStandardMaterial({ color: 0x174866, emissive: 0x0a3d5a, emissiveIntensity: 1.15, metalness: 0.48, roughness: 0.3, side: THREE.DoubleSide })
   );
   flap.position.z = depth / 2 + 0.052;
+  flap.castShadow = true;
+  flap.receiveShadow = true;
   craft.add(flap);
 
   const faceZ = depth / 2 + 0.06;
@@ -521,6 +565,8 @@ function makePacket(z) {
   const group = new THREE.Group();
   const packetMaterial = mat(fast ? 0x65264d : 0x164b66, fast ? 0xff278e : 0x21dfff);
   const body = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), packetMaterial);
+  body.castShadow = true;
+  body.receiveShadow = true;
   group.add(body);
 
   const edge = new THREE.LineSegments(
@@ -590,6 +636,8 @@ function makeRotatingGate(z) {
     const geometry = new THREE.BoxGeometry(bar.w, bar.h, dimensions.depth);
     const mesh = new THREE.Mesh(geometry, bar.material);
     mesh.position.set(bar.x, bar.y, 0);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
     rotor.add(mesh);
     const edge = new THREE.LineSegments(new THREE.EdgesGeometry(geometry), new THREE.LineBasicMaterial({ color: 0x9dfaff }));
     edge.position.copy(mesh.position);
@@ -655,6 +703,8 @@ function makeRotatingTurbine(z) {
   for (let index = 0; index < 3; index += 1) {
     const angle = index * Math.PI * 2 / 3;
     const blade = new THREE.Mesh(bladeGeometry, bladeMaterial);
+    blade.castShadow = true;
+    blade.receiveShadow = true;
     blade.position.x = bladeCenter;
     blade.rotation.z = angle;
     rotor.add(blade);
@@ -670,7 +720,10 @@ function makeRotatingTurbine(z) {
   const hub = new THREE.Mesh(
     new THREE.CylinderGeometry(dimensions.hubRadius, dimensions.hubRadius, dimensions.depth, 20),
     new THREE.MeshStandardMaterial({ color: 0x54254f, emissive: 0xff4bd8, emissiveIntensity: 1.55, metalness: 0.7, roughness: 0.25 })
-  );  hub.rotation.x = Math.PI / 2;
+  );
+  hub.rotation.x = Math.PI / 2;
+  hub.castShadow = true;
+  hub.receiveShadow = true;
   rotor.add(hub);
   const hubRing = new THREE.Mesh(
     new THREE.TorusGeometry(dimensions.hubRadius * 0.72, 0.045, 8, 28),
@@ -715,6 +768,8 @@ function makeClosingWall(z) {
   const panelEdges = [];
   for (let index = 0; index < 2; index += 1) {
     const panel = new THREE.Mesh(panelGeometry, panelMaterial);
+    panel.castShadow = true;
+    panel.receiveShadow = true;
     panel.position.y = index === 0 ? 1 : -1;
     group.add(panel);
     panels.push(panel);
@@ -1497,6 +1552,7 @@ function update(dt) {
 
   const forwardWorld = new THREE.Vector3(0, 0, -1).applyQuaternion(player.worldQuaternion).normalize();
   const upWorld = new THREE.Vector3(0, 1, 0).applyQuaternion(player.worldQuaternion).normalize();
+  updateShadowLight(worldPosition, upWorld, forwardWorld);
   if (viewMode === 'first') {
     // Sit just inside the rear half of the envelope, looking through its direction of travel.
     camera.position.copy(worldPosition);
