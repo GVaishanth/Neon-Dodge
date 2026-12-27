@@ -526,6 +526,12 @@ player.collider = {
   axes: [new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, 1)]
 };
 
+const initialPlayerFrame = frameAt(player.z);
+const initialWorldQuaternion = tunnelRotation(initialPlayerFrame).multiply(player.localQuaternion);
+const initialForwardWorld = new THREE.Vector3(0, 0, -1).applyQuaternion(initialWorldQuaternion).normalize();
+const initialUpWorld = new THREE.Vector3(0, 1, 0).applyQuaternion(initialWorldQuaternion).normalize();
+updateShadowLight(initialPlayerFrame.p, initialUpWorld, initialForwardWorld);
+
 const obstacleSystem = createObstacleSystem();
 const objects = obstacleSystem.active;
 let cores = [];
