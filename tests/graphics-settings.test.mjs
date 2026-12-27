@@ -73,3 +73,18 @@ test('treats extension-query failures as an unsupported HDR path', async () => {
   const { supportsHdrBloom } = await import('../graphics-settings.mjs');
   assert.equal(supportsHdrBloom({ getExtension: () => { throw new Error('blocked'); } }), false);
 });
+
+test('selects tiered shadow-map budgets for low, balanced, and high profiles', () => {
+  const low = getGraphicsProfile({ deviceMemory: 2, hardwareConcurrency: 8, devicePixelRatio: 1 });
+  const balanced = getGraphicsProfile({ deviceMemory: 4, hardwareConcurrency: 4, devicePixelRatio: 1 });
+  const high = getGraphicsProfile({ deviceMemory: 16, hardwareConcurrency: 12, devicePixelRatio: 1.5 });
+
+  assert.equal(low.shadowMapSize, 512);
+  assert.equal(balanced.shadowMapSize, 1024);
+  assert.equal(high.shadowMapSize, 2048);
+  assert.equal(low.shadowDistance, 28);
+  assert.equal(balanced.shadowDistance, 34);
+  assert.equal(high.shadowDistance, 38);
+  assert.ok(low.shadowExtent <= balanced.shadowExtent);
+  assert.ok(balanced.shadowExtent <= high.shadowExtent);
+});
