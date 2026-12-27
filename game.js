@@ -136,6 +136,9 @@ shadowLight.shadow.camera.updateProjectionMatrix();
 scene.add(shadowLight, shadowLight.target);
 
 renderer.domElement.dataset.shadowMapping = 'directional-pcf-soft';
+renderer.domElement.dataset.shadowMapEnabled = String(renderer.shadowMap.enabled);
+renderer.domElement.dataset.shadowMapType = renderer.shadowMap.type === THREE.PCFSoftShadowMap ? 'pcf-soft' : 'other';
+renderer.domElement.dataset.shadowLightEnabled = String(shadowLight.castShadow);
 renderer.domElement.dataset.shadowMapSize = String(graphicsProfile.shadowMapSize);
 renderer.domElement.dataset.shadowDistance = String(graphicsProfile.shadowDistance);
 
