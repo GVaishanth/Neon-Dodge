@@ -4,21 +4,36 @@ const PROFILES = Object.freeze({
     bloomStrength: 0.3,
     bloomRadius: 0.36,
     bloomThreshold: 0.86,
-    renderScale: 1
+    renderScale: 1,
+    shadowMapSize: 512,
+    shadowExtent: 8,
+    shadowDistance: 28,
+    shadowLift: 10,
+    shadowForwardOffset: 2.5
   }),
   balanced: Object.freeze({
     quality: 'balanced',
     bloomStrength: 0.43,
     bloomRadius: 0.42,
     bloomThreshold: 0.8,
-    renderScale: 1.2
+    renderScale: 1.2,
+    shadowMapSize: 1024,
+    shadowExtent: 8.5,
+    shadowDistance: 34,
+    shadowLift: 11,
+    shadowForwardOffset: 3
   }),
   high: Object.freeze({
     quality: 'high',
     bloomStrength: 0.56,
     bloomRadius: 0.48,
     bloomThreshold: 0.75,
-    renderScale: 1.5
+    renderScale: 1.5,
+    shadowMapSize: 2048,
+    shadowExtent: 9,
+    shadowDistance: 38,
+    shadowLift: 12,
+    shadowForwardOffset: 3.5
   })
 });
 

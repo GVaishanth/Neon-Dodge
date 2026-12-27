@@ -23,6 +23,7 @@ NEON DODGE is a browser-based 3D arcade flight game. You control a steerable dat
 - **Distance-based progression:** Five link tiers increase flight speed and hazard spawn pressure as the packet advances toward the 6 km destination.
 - **Sector environments:** Five themed tunnel sectors progressively shift the tunnel's lighting, signal colours, and atmosphere with a short cross-fade at each distance boundary.
 - **HDR neon bloom:** Emissive tunnel channels, packet details, and hazards receive a post-processing glow, with render quality selected from available device capabilities.
+- **Selective real-time shadows:** A close-range directional shadow light adds depth to the tunnel cladding, envelope, incoming traffic, and selected solid hazard components, with tiered shadow-map budgets.
 - **Run milestones and achievements:** Five route checkpoints, a live run objective, and six run-scoped achievements for collection, precision, hazard clears, clean travel, and route completion.
 - **Run performance summary:** End-of-run statistics show distance, score, remaining integrity, collected cores, near misses, cleared encounters, checkpoints, and the full unlocked/locked achievement record.
 - **Local career saves:** Versioned browser storage tracks total runs, completed links, career-best score, farthest distance, cumulative distance and event totals, and achievements unlocked across runs. Existing `nd-best` personal-best data is migrated automatically.
@@ -133,6 +134,9 @@ Career data is stored locally in the browser using versioned `localStorage` (`nd
 - HDR bloom uses Three.js r160's HalfFloatType EffectComposer targets, UnrealBloomPass, and OutputPass so emissive radiance is preserved before the final ACES/output transform.
 - The bloom path is enabled only when WebGL 2 exposes `EXT_color_buffer_float`; failed module loading or render initialization falls back to direct scene rendering.
 - The composer pixel ratio is capped by a conservative hardware-aware profile. This is a resolution cap, not a measured GPU benchmark.
-- HDR bloom is presentation-only; it does not change collision geometry, simulation timing, or gameplay state.
+- HDR bloom and shadow mapping are presentation-only; they do not change collision geometry, simulation timing, or gameplay state.
+- One player-following directional shadow light uses a tightly bounded orthographic camera. The kilometre-scale merged tunnel meshes are receiver-only to avoid expensive shadow-caster submissions.
+- Shadow-map resolution and coverage scale with the graphics profile (512²/1024²/2048² maps).
+- Solid envelope surfaces, incoming packet bodies, rotating gate rails, turbine blades/hub, and closing-wall panels cast shadows. Emissive linework, wire overlays, transparent effects, and the laser beam do not.
 - Obstacle collision volumes are designed to follow their visible geometry.
 - The game does not include KUMODeck SDK integration, cloud saves, or KUMODeck files.
