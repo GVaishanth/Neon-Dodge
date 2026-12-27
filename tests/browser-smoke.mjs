@@ -45,6 +45,9 @@ test('game loads, renders, and supports the core run controls', async () => {
         hdrFloatTargets: canvas.dataset.hdrFloatTargets,
         floatColorBuffer: Boolean(gl?.getExtension('EXT_color_buffer_float')),
         shadowMapping: canvas.dataset.shadowMapping,
+        shadowMapEnabled: canvas.dataset.shadowMapEnabled,
+        shadowMapType: canvas.dataset.shadowMapType,
+        shadowLightEnabled: canvas.dataset.shadowLightEnabled,
         shadowMapSize: Number(canvas.dataset.shadowMapSize),
         shadowDistance: Number(canvas.dataset.shadowDistance)
       };
@@ -56,6 +59,9 @@ test('game loads, renders, and supports the core run controls', async () => {
     assert.equal(renderState.hdrFloatTargets, String(renderState.floatColorBuffer), 'HDR capability flag should match WebGL float color-buffer support');
     assert.equal(renderState.graphicsPipeline, renderState.floatColorBuffer ? 'aces-hdr-bloom' : 'direct-fallback', 'renderer should select HDR bloom only when float render targets are supported');
     assert.equal(renderState.shadowMapping, 'directional-pcf-soft', 'selective directional PCF soft shadows should be enabled');
+    assert.equal(renderState.shadowMapEnabled, 'true', 'renderer shadow maps should be enabled');
+    assert.equal(renderState.shadowMapType, 'pcf-soft', 'renderer should use PCF soft shadow filtering');
+    assert.equal(renderState.shadowLightEnabled, 'true', 'directional shadow light should cast shadows');
     assert.ok([512, 1024, 2048].includes(renderState.shadowMapSize), 'shadow map should use a supported quality-tier resolution');
     assert.ok(renderState.shadowDistance >= 28 && renderState.shadowDistance <= 38, 'shadow camera should remain bounded to the near field');
     assert.match(renderState.graphicsQuality, /^(low|balanced|high)$/, 'graphics profile should resolve to a supported quality tier');
