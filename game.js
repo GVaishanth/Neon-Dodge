@@ -142,6 +142,8 @@ renderer.domElement.dataset.shadowMapType = renderer.shadowMap.type === THREE.PC
 renderer.domElement.dataset.shadowLightEnabled = String(shadowLight.castShadow);
 renderer.domElement.dataset.shadowMapSize = String(graphicsProfile.shadowMapSize);
 renderer.domElement.dataset.shadowDistance = String(graphicsProfile.shadowDistance);
+renderer.domElement.dataset.proceduralEffects = 'signal-channel-pulses,tunnel-panel-energy';
+renderer.domElement.dataset.proceduralDetail = String(graphicsProfile.proceduralDetailLevel);
 
 scene.add(new THREE.HemisphereLight(0x8bdfff, 0x100a2a, 1.25));
 
