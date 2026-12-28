@@ -26,7 +26,13 @@ test('game loads, renders, and supports the core run controls', async () => {
     deviceScaleFactor: 1
   });
   const runtimeErrors = [];
+  const shaderErrors = [];
   page.on('pageerror', error => runtimeErrors.push(error.message));
+  page.on('console', message => {
+    if (message.type() === 'error' && /(shader|program|webgl)/i.test(message.text())) {
+      shaderErrors.push(message.text());
+    }
+  });
 
   try {
     await page.goto('http://127.0.0.1:4173/', { waitUntil: 'networkidle', timeout: 45000 });
@@ -49,7 +55,9 @@ test('game loads, renders, and supports the core run controls', async () => {
         shadowMapType: canvas.dataset.shadowMapType,
         shadowLightEnabled: canvas.dataset.shadowLightEnabled,
         shadowMapSize: Number(canvas.dataset.shadowMapSize),
-        shadowDistance: Number(canvas.dataset.shadowDistance)
+        shadowDistance: Number(canvas.dataset.shadowDistance),
+        proceduralEffects: canvas.dataset.proceduralEffects,
+        proceduralDetail: Number(canvas.dataset.proceduralDetail)
       };
     });
 
@@ -65,6 +73,8 @@ test('game loads, renders, and supports the core run controls', async () => {
     assert.ok([512, 1024, 2048].includes(renderState.shadowMapSize), 'shadow map should use a supported quality-tier resolution');
     assert.ok(renderState.shadowDistance >= 28 && renderState.shadowDistance <= 38, 'shadow camera should remain bounded to the near field');
     assert.match(renderState.graphicsQuality, /^(low|balanced|high)$/, 'graphics profile should resolve to a supported quality tier');
+    assert.equal(renderState.proceduralEffects, 'signal-channel-pulses,tunnel-panel-energy', 'ND-G03 signal and panel shader effects should be installed');
+    assert.ok([0, 1, 2].includes(renderState.proceduralDetail), 'procedural shader detail should follow the selected quality tier');
 
     const overlay = page.locator('#overlay');
     assert.equal(await overlay.isVisible(), true, 'start overlay should be visible before a run');
@@ -115,6 +125,7 @@ test('game loads, renders, and supports the core run controls', async () => {
     await overlay.waitFor({ state: 'hidden' });
     assert.equal(await page.locator('#runSummary').isVisible(), false, 'starting a new run should clear the previous summary');
 
+    assert.deepEqual(shaderErrors, [], 'procedural shaders should compile without WebGL program errors');
     assert.deepEqual(runtimeErrors, [], 'page should not emit uncaught JavaScript errors');
   } finally {
     await page.close();
