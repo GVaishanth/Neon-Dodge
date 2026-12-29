@@ -1638,7 +1638,7 @@ let lastProceduralRenderTimestamp = performance.now();
 function renderFrame(timestamp = performance.now()) {
   const renderTimestamp = Number.isFinite(timestamp) ? timestamp : performance.now();
   if (running) {
-    const renderDelta = Math.max(0, Math.min(0.05, (renderTimestamp - lastProceduralRenderTimestamp) / 1000));
+    const renderDelta = Math.max(0, (renderTimestamp - lastProceduralRenderTimestamp) / 1000);
     proceduralShaderTime += renderDelta;
   }
   lastProceduralRenderTimestamp = renderTimestamp;
