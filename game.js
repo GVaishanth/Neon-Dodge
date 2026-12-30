@@ -42,6 +42,7 @@ import { createRunProgressState, advanceRunProgress, recordRunEvent, finishRunPr
 import { getRunSummary } from './run-summary.mjs';
 import { getGraphicsProfile, supportsHdrBloom } from './graphics-settings.mjs';
 import { loadSaveData, saveFinishedRun } from './local-save.mjs';
+import { attachSignalChannelShader, attachTunnelPanelShader } from './procedural-shaders.mjs';
 
 function getBrowserStorage() {
   try { return window.localStorage; } catch { return null; }
@@ -141,6 +142,8 @@ renderer.domElement.dataset.shadowMapType = renderer.shadowMap.type === THREE.PC
 renderer.domElement.dataset.shadowLightEnabled = String(shadowLight.castShadow);
 renderer.domElement.dataset.shadowMapSize = String(graphicsProfile.shadowMapSize);
 renderer.domElement.dataset.shadowDistance = String(graphicsProfile.shadowDistance);
+renderer.domElement.dataset.proceduralEffects = 'signal-channel-pulses,tunnel-panel-energy';
+renderer.domElement.dataset.proceduralDetail = String(graphicsProfile.proceduralDetailLevel);
 
 scene.add(new THREE.HemisphereLight(0x8bdfff, 0x100a2a, 1.25));
 
@@ -244,9 +247,19 @@ const innerShell = new THREE.Mesh(
 scene.add(innerShell);
 
 // Modular wall cladding: curved graphite panels, panel seams and embedded light channels.
+const tunnelPanelShaderEffects = [];
+const signalChannelShaderEffects = [];
+const proceduralShaderConfig = {
+  detail: graphicsProfile.proceduralDetailLevel,
+  channelIntensity: graphicsProfile.proceduralChannelIntensity,
+  surfaceIntensity: graphicsProfile.proceduralSurfaceIntensity,
+  speed: graphicsProfile.proceduralSpeed
+};
+
 function buildWallPanels() {
   const positions = [];
   const colors = [];
+  const proceduralUvs = [];
   const indices = [];
   const seamPositions = [];
   const angularPanels = 20;
@@ -268,6 +281,12 @@ function buildWallPanels() {
       const a1 = (sector + 1) * Math.PI * 2 / angularPanels - 0.012;
       const corners = [panelPoint(frame0, a0), panelPoint(frame1, a0), panelPoint(frame1, a1), panelPoint(frame0, a1)];
       for (const point of corners) positions.push(point.x, point.y, point.z);
+      proceduralUvs.push(
+        z0, sector / angularPanels,
+        z1, sector / angularPanels,
+        z1, (sector + 1) / angularPanels,
+        z0, (sector + 1) / angularPanels
+      );
       const baseColor = new THREE.Color(palette[(row + sector * 3) % palette.length]);
       const variation = ((row + sector) % 5 === 0) ? 0.88 : 1;
       for (let i = 0; i < 4; i += 1) colors.push(baseColor.r * variation, baseColor.g * variation, baseColor.b * variation);
@@ -292,14 +311,22 @@ function buildWallPanels() {
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
   geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  geometry.setAttribute('ndG03Uv', new THREE.Float32BufferAttribute(proceduralUvs, 2));
   geometry.setIndex(indices);
   geometry.computeVertexNormals();
-  const wallPanelMesh = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({
+  const wallPanelMaterial = new THREE.MeshStandardMaterial({
     vertexColors: true, metalness: 0.68, roughness: 0.48, side: THREE.DoubleSide,
     emissive: 0x071421, emissiveIntensity: 0.45
-  }));
+  });
+  const wallPanelMesh = new THREE.Mesh(geometry, wallPanelMaterial);
   wallPanelMesh.receiveShadow = true;
   scene.add(wallPanelMesh);
+  tunnelPanelShaderEffects.push(attachTunnelPanelShader(wallPanelMaterial, {
+    detail: proceduralShaderConfig.detail,
+    intensity: proceduralShaderConfig.surfaceIntensity,
+    speed: proceduralShaderConfig.speed,
+    tint: new THREE.Color(0x36dfff)
+  }));
 
   const seamGeometry = new THREE.BufferGeometry();
   seamGeometry.setAttribute('position', new THREE.Float32BufferAttribute(seamPositions, 3));
@@ -339,6 +366,11 @@ for (let i = 0; i < 8; i += 1) {
   const trace = new THREE.CatmullRomCurve3(points, false, 'catmullrom', 0.12);
   const traceMaterial = new THREE.MeshBasicMaterial({ color: traceColors[i], toneMapped: false });
   traceMaterials.push(traceMaterial);
+  signalChannelShaderEffects.push(attachSignalChannelShader(traceMaterial, {
+    detail: proceduralShaderConfig.detail,
+    intensity: proceduralShaderConfig.channelIntensity,
+    speed: proceduralShaderConfig.speed
+  }));
   scene.add(new THREE.Mesh(
     new THREE.TubeGeometry(trace, 4200, 0.026, 6, false),
     traceMaterial
@@ -915,6 +947,7 @@ function resetFlight() {
 
 function start() {
   clearObjects();
+  lastProceduralRenderTimestamp = performance.now();
   score = 0;
   elapsed = 0;
   spawn = 0.65;
@@ -950,6 +983,7 @@ function start() {
 
 function resumeRun() {
   if (!paused || running) return;
+  lastProceduralRenderTimestamp = performance.now();
   paused = false;
   running = true;
   $('overlay').hidden = true;
@@ -989,6 +1023,7 @@ function applySectorVisuals(distance) {
   keyLight.color.setHex(state.colors.primary);
   glowLight.color.setHex(state.colors.secondary);
   traceMaterials.forEach((material, index) => material.color.setHex(state.colors.traces[index]));
+  tunnelPanelShaderEffects.forEach(effect => effect.setTint(state.colors.primary));
   ribMaterials.forEach((material, index) => material.color.setHex(index % 4 === 0 ? state.colors.ribAccent : state.colors.rib));
   wallLampMaterials.forEach(({ material, alternate }) => material.color.setHex(alternate ? state.colors.lampSecondary : state.colors.lampPrimary));
   $('sectorName').textContent = state.sector.label;
@@ -1597,7 +1632,19 @@ function update(dt) {
   }
 }
 
-function renderFrame() {
+let proceduralShaderTime = 0;
+let lastProceduralRenderTimestamp = performance.now();
+
+function renderFrame(timestamp = performance.now()) {
+  const renderTimestamp = Number.isFinite(timestamp) ? timestamp : performance.now();
+  if (running) {
+    const renderDelta = Math.max(0, (renderTimestamp - lastProceduralRenderTimestamp) / 1000);
+    proceduralShaderTime += renderDelta;
+  }
+  lastProceduralRenderTimestamp = renderTimestamp;
+  for (const effect of signalChannelShaderEffects) effect.setTime(proceduralShaderTime);
+  for (const effect of tunnelPanelShaderEffects) effect.setTime(proceduralShaderTime);
+
   if (!composer) {
     renderer.render(scene, camera);
     return;
@@ -1621,7 +1668,7 @@ function loop(now) {
   last = now;
   update(dt);
   if (running) {
-    renderFrame();
+    renderFrame(now);
     requestAnimationFrame(loop);
   }
 }

@@ -88,3 +88,29 @@ test('selects tiered shadow-map budgets for low, balanced, and high profiles', (
   assert.ok(low.shadowExtent <= balanced.shadowExtent);
   assert.ok(balanced.shadowExtent <= high.shadowExtent);
 });
+
+test('selects tiered procedural shader budgets without changing the profile quality contract', () => {
+  const low = getGraphicsProfile({ deviceMemory: 2, hardwareConcurrency: 8, devicePixelRatio: 1 });
+  const balanced = getGraphicsProfile({ deviceMemory: 4, hardwareConcurrency: 4, devicePixelRatio: 1 });
+  const high = getGraphicsProfile({ deviceMemory: 16, hardwareConcurrency: 12, devicePixelRatio: 1.5 });
+
+  assert.deepEqual(
+    [low.proceduralDetailLevel, balanced.proceduralDetailLevel, high.proceduralDetailLevel],
+    [0, 1, 2]
+  );
+  assert.ok(low.proceduralChannelIntensity < balanced.proceduralChannelIntensity);
+  assert.ok(balanced.proceduralChannelIntensity < high.proceduralChannelIntensity);
+  assert.ok(low.proceduralSurfaceIntensity < balanced.proceduralSurfaceIntensity);
+  assert.ok(balanced.proceduralSurfaceIntensity < high.proceduralSurfaceIntensity);
+  assert.ok(low.proceduralSpeed < balanced.proceduralSpeed);
+  assert.ok(balanced.proceduralSpeed < high.proceduralSpeed);
+  for (const profile of [low, balanced, high]) {
+    for (const key of [
+      'proceduralChannelIntensity',
+      'proceduralSurfaceIntensity',
+      'proceduralSpeed'
+    ]) {
+      assert.ok(Number.isFinite(profile[key]) && profile[key] > 0, key + ' should be finite and positive');
+    }
+  }
+});
