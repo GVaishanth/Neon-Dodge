@@ -43,6 +43,7 @@ import { getRunSummary } from './run-summary.mjs';
 import { getGraphicsProfile, supportsHdrBloom } from './graphics-settings.mjs';
 import { loadSaveData, saveFinishedRun } from './local-save.mjs';
 import { attachSignalChannelShader, attachTunnelPanelShader } from './procedural-shaders.mjs';
+import { attachFresnelRimShader } from './fresnel-shading.mjs';
 
 function getBrowserStorage() {
   try { return window.localStorage; } catch { return null; }
@@ -144,6 +145,8 @@ renderer.domElement.dataset.shadowMapSize = String(graphicsProfile.shadowMapSize
 renderer.domElement.dataset.shadowDistance = String(graphicsProfile.shadowDistance);
 renderer.domElement.dataset.proceduralEffects = 'signal-channel-pulses,tunnel-panel-energy';
 renderer.domElement.dataset.proceduralDetail = String(graphicsProfile.proceduralDetailLevel);
+renderer.domElement.dataset.fresnelRimEffects = 'tunnel-panels,envelope,packets,rotating-gates,turbines,closing-walls';
+renderer.domElement.dataset.fresnelRimIntensity = String(graphicsProfile.fresnelRimIntensity);
 
 scene.add(new THREE.HemisphereLight(0x8bdfff, 0x100a2a, 1.25));
 
@@ -255,6 +258,21 @@ const proceduralShaderConfig = {
   surfaceIntensity: graphicsProfile.proceduralSurfaceIntensity,
   speed: graphicsProfile.proceduralSpeed
 };
+const fresnelRimConfig = {
+  intensity: graphicsProfile.fresnelRimIntensity,
+  power: graphicsProfile.fresnelRimPower
+};
+let tunnelPanelFresnelEffect = null;
+
+function addFresnelRim(material, tint, intensityScale = 1) {
+  attachFresnelRimShader(material, {
+    tint: new THREE.Color(tint),
+    intensity: fresnelRimConfig.intensity * intensityScale,
+    power: fresnelRimConfig.power,
+    threshold: 0.18
+  });
+  return material;
+}
 
 function buildWallPanels() {
   const positions = [];
@@ -327,6 +345,12 @@ function buildWallPanels() {
     speed: proceduralShaderConfig.speed,
     tint: new THREE.Color(0x36dfff)
   }));
+  tunnelPanelFresnelEffect = attachFresnelRimShader(wallPanelMaterial, {
+    tint: new THREE.Color(0x36dfff),
+    intensity: fresnelRimConfig.intensity * 0.42,
+    power: fresnelRimConfig.power,
+    threshold: 0.18
+  });
 
   const seamGeometry = new THREE.BufferGeometry();
   seamGeometry.setAttribute('position', new THREE.Float32BufferAttribute(seamPositions, 3));
@@ -407,9 +431,9 @@ const wallBoundarySamples = Array.from({ length: 160 }, (_, index) =>
 );
 const WALL_SUPPORT = WALL_NORMALS.map(normal => Math.max(...wallBoundarySamples.map(point => point.x * normal.x + point.y * normal.y)));
 
-const mat = (color, emissive = color) => new THREE.MeshStandardMaterial({
+const mat = (color, emissive = color) => addFresnelRim(new THREE.MeshStandardMaterial({
   color, emissive, emissiveIntensity: 1.25, metalness: 0.42, roughness: 0.3
-});
+}), emissive, 0.82);
 
 function makeRoundedRectangle(width, height, radius) {
   const x = -width / 2;
@@ -444,17 +468,17 @@ function buildEnvelope() {
     depth, bevelEnabled: true, bevelSegments: 3, steps: 1,    bevelSize: 0.045, bevelThickness: 0.035, curveSegments: 10
   });
   bodyGeometry.translate(0, 0, -depth / 2);
-  const body = new THREE.Mesh(bodyGeometry, new THREE.MeshStandardMaterial({
+  const body = new THREE.Mesh(bodyGeometry, addFresnelRim(new THREE.MeshStandardMaterial({
     color: 0x123653, emissive: 0x06243e, emissiveIntensity: 1.05,
     metalness: 0.76, roughness: 0.26
-  }));
+  }), 0x45eaff, 0.9));
   body.castShadow = true;
   body.receiveShadow = true;
   craft.add(body);
 
   const face = new THREE.Mesh(
     new THREE.ShapeGeometry(makeRoundedRectangle(width * 0.93, height * 0.91, 0.12)),
-    new THREE.MeshStandardMaterial({ color: 0x0a263e, emissive: 0x062b46, emissiveIntensity: 0.8, metalness: 0.54, roughness: 0.3, side: THREE.DoubleSide })
+    addFresnelRim(new THREE.MeshStandardMaterial({ color: 0x0a263e, emissive: 0x062b46, emissiveIntensity: 0.8, metalness: 0.54, roughness: 0.3, side: THREE.DoubleSide }), 0x35cfff, 0.58)
   );
   face.position.z = depth / 2 + 0.043;
   face.castShadow = true;
@@ -468,7 +492,7 @@ function buildEnvelope() {
   flapShape.closePath();
   const flap = new THREE.Mesh(
     new THREE.ShapeGeometry(flapShape),
-    new THREE.MeshStandardMaterial({ color: 0x174866, emissive: 0x0a3d5a, emissiveIntensity: 1.15, metalness: 0.48, roughness: 0.3, side: THREE.DoubleSide })
+    addFresnelRim(new THREE.MeshStandardMaterial({ color: 0x174866, emissive: 0x0a3d5a, emissiveIntensity: 1.15, metalness: 0.48, roughness: 0.3, side: THREE.DoubleSide }), 0x5cecff, 0.66)
   );
   flap.position.z = depth / 2 + 0.052;
   flap.castShadow = true;
@@ -663,8 +687,8 @@ function makeRotatingGate(z) {
   const group = new THREE.Group();
   const rotor = new THREE.Group();
   const collider = new THREE.Group();
-  const cyan = new THREE.MeshStandardMaterial({ color: 0x173c59, emissive: 0x1bdbff, emissiveIntensity: 1.5, metalness: 0.68, roughness: 0.26 });
-  const pink = new THREE.MeshStandardMaterial({ color: 0x54254f, emissive: 0xff4bd8, emissiveIntensity: 1.4, metalness: 0.58, roughness: 0.3 });
+  const cyan = addFresnelRim(new THREE.MeshStandardMaterial({ color: 0x173c59, emissive: 0x1bdbff, emissiveIntensity: 1.5, metalness: 0.68, roughness: 0.26 }), 0x42eaff, 0.92);
+  const pink = addFresnelRim(new THREE.MeshStandardMaterial({ color: 0x54254f, emissive: 0xff4bd8, emissiveIntensity: 1.4, metalness: 0.58, roughness: 0.3 }), 0xff64df, 0.82);
   const sideWidth = (dimensions.outerWidth - dimensions.openingWidth) / 2;
   const railHeight = (dimensions.outerHeight - dimensions.openingHeight) / 2;
   const bars = [
@@ -732,10 +756,10 @@ function makeRotatingTurbine(z) {
   const rotor = new THREE.Group();
   const collider = new THREE.Group();
   const bladeGeometry = new THREE.BoxGeometry(dimensions.bladeLength, dimensions.bladeWidth, dimensions.depth);
-  const bladeMaterial = new THREE.MeshStandardMaterial({
+  const bladeMaterial = addFresnelRim(new THREE.MeshStandardMaterial({
     color: 0x16465e, emissive: 0x28dfff, emissiveIntensity: 1.8,
     metalness: 0.72, roughness: 0.24
-  });
+  }), 0x42eaff, 0.92);
   const bladeEdgeMaterial = new THREE.LineBasicMaterial({ color: 0x9af8ff });
   const hitboxMaterial = new THREE.LineBasicMaterial({
     color: 0x88ffb7, transparent: true, opacity: 0.96, depthTest: false
@@ -760,7 +784,7 @@ function makeRotatingTurbine(z) {
   }
   const hub = new THREE.Mesh(
     new THREE.CylinderGeometry(dimensions.hubRadius, dimensions.hubRadius, dimensions.depth, 20),
-    new THREE.MeshStandardMaterial({ color: 0x54254f, emissive: 0xff4bd8, emissiveIntensity: 1.55, metalness: 0.7, roughness: 0.25 })
+    addFresnelRim(new THREE.MeshStandardMaterial({ color: 0x54254f, emissive: 0xff4bd8, emissiveIntensity: 1.55, metalness: 0.7, roughness: 0.25 }), 0xff64df, 0.82)
   );
   hub.rotation.x = Math.PI / 2;
   hub.castShadow = true;
@@ -797,10 +821,10 @@ function makeClosingWall(z) {
   const group = new THREE.Group();
   const collider = new THREE.Group();
   const panelGeometry = new THREE.BoxGeometry(dimensions.width, dimensions.panelHeight, dimensions.depth);
-  const panelMaterial = new THREE.MeshStandardMaterial({
+  const panelMaterial = addFresnelRim(new THREE.MeshStandardMaterial({
     color: 0x243b59, emissive: 0x087d9c, emissiveIntensity: 1.15,
     metalness: 0.76, roughness: 0.28
-  });
+  }), 0x35dfff, 0.9);
   const edgeMaterial = new THREE.LineBasicMaterial({ color: 0x67efff });
   const hitboxMaterial = new THREE.LineBasicMaterial({
     color: 0x88ffb7, transparent: true, opacity: 0.96, depthTest: false
@@ -1024,6 +1048,7 @@ function applySectorVisuals(distance) {
   glowLight.color.setHex(state.colors.secondary);
   traceMaterials.forEach((material, index) => material.color.setHex(state.colors.traces[index]));
   tunnelPanelShaderEffects.forEach(effect => effect.setTint(state.colors.primary));
+  tunnelPanelFresnelEffect?.setTint(state.colors.primary);
   ribMaterials.forEach((material, index) => material.color.setHex(index % 4 === 0 ? state.colors.ribAccent : state.colors.rib));
   wallLampMaterials.forEach(({ material, alternate }) => material.color.setHex(alternate ? state.colors.lampSecondary : state.colors.lampPrimary));
   $('sectorName').textContent = state.sector.label;

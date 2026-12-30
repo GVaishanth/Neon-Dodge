@@ -57,7 +57,9 @@ test('game loads, renders, and supports the core run controls', async () => {
         shadowMapSize: Number(canvas.dataset.shadowMapSize),
         shadowDistance: Number(canvas.dataset.shadowDistance),
         proceduralEffects: canvas.dataset.proceduralEffects,
-        proceduralDetail: Number(canvas.dataset.proceduralDetail)
+        proceduralDetail: Number(canvas.dataset.proceduralDetail),
+        fresnelRimEffects: canvas.dataset.fresnelRimEffects,
+        fresnelRimIntensity: Number(canvas.dataset.fresnelRimIntensity)
       };
     });
 
@@ -75,6 +77,8 @@ test('game loads, renders, and supports the core run controls', async () => {
     assert.match(renderState.graphicsQuality, /^(low|balanced|high)$/, 'graphics profile should resolve to a supported quality tier');
     assert.equal(renderState.proceduralEffects, 'signal-channel-pulses,tunnel-panel-energy', 'ND-G03 signal and panel shader effects should be installed');
     assert.ok([0, 1, 2].includes(renderState.proceduralDetail), 'procedural shader detail should follow the selected quality tier');
+    assert.equal(renderState.fresnelRimEffects, 'tunnel-panels,envelope,packets,rotating-gates,turbines,closing-walls', 'ND-G07 Fresnel rim shading should be attached to the intended material groups');
+    assert.ok(Number.isFinite(renderState.fresnelRimIntensity) && renderState.fresnelRimIntensity > 0, 'Fresnel rim intensity should follow the selected quality tier');
 
     const overlay = page.locator('#overlay');
     assert.equal(await overlay.isVisible(), true, 'start overlay should be visible before a run');

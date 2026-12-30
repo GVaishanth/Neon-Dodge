@@ -114,3 +114,18 @@ test('selects tiered procedural shader budgets without changing the profile qual
     }
   }
 });
+
+test('selects conservative Fresnel rim budgets for low, balanced, and high profiles', () => {
+  const low = getGraphicsProfile({ deviceMemory: 2, hardwareConcurrency: 8, devicePixelRatio: 1 });
+  const balanced = getGraphicsProfile({ deviceMemory: 4, hardwareConcurrency: 4, devicePixelRatio: 1 });
+  const high = getGraphicsProfile({ deviceMemory: 16, hardwareConcurrency: 12, devicePixelRatio: 1.5 });
+
+  assert.ok(low.fresnelRimIntensity < balanced.fresnelRimIntensity);
+  assert.ok(balanced.fresnelRimIntensity < high.fresnelRimIntensity);
+  assert.ok(low.fresnelRimPower > balanced.fresnelRimPower);
+  assert.ok(balanced.fresnelRimPower > high.fresnelRimPower);
+  for (const profile of [low, balanced, high]) {
+    assert.ok(Number.isFinite(profile.fresnelRimIntensity) && profile.fresnelRimIntensity > 0);
+    assert.ok(Number.isFinite(profile.fresnelRimPower) && profile.fresnelRimPower >= 1);
+  }
+});
