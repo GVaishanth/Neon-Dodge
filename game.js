@@ -44,6 +44,7 @@ import { getGraphicsProfile, supportsHdrBloom } from './graphics-settings.mjs';
 import { loadSaveData, saveFinishedRun } from './local-save.mjs';
 import { attachSignalChannelShader, attachTunnelPanelShader } from './procedural-shaders.mjs';
 import { attachFresnelRimShader } from './fresnel-shading.mjs';
+import { attachUvScrolling } from './uv-scrolling.mjs';
 
 function getBrowserStorage() {
   try { return window.localStorage; } catch { return null; }
@@ -147,6 +148,9 @@ renderer.domElement.dataset.proceduralEffects = 'signal-channel-pulses,tunnel-pa
 renderer.domElement.dataset.proceduralDetail = String(graphicsProfile.proceduralDetailLevel);
 renderer.domElement.dataset.fresnelRimEffects = 'tunnel-panels,envelope,packets,rotating-gates,turbines,closing-walls';
 renderer.domElement.dataset.fresnelRimIntensity = String(graphicsProfile.fresnelRimIntensity);
+renderer.domElement.dataset.uvScrollEffects = 'tunnel-panels,signal-channels';
+renderer.domElement.dataset.uvScrollSpeed = '14';
+renderer.domElement.dataset.uvScrollRepeatDistance = '48';
 
 scene.add(new THREE.HemisphereLight(0x8bdfff, 0x100a2a, 1.25));
 
@@ -252,6 +256,54 @@ scene.add(innerShell);
 // Modular wall cladding: curved graphite panels, panel seams and embedded light channels.
 const tunnelPanelShaderEffects = [];
 const signalChannelShaderEffects = [];
+const DATA_TEXTURE_REPEAT_METERS = 48;
+const DATA_TEXTURE_SCROLL_SPEED = 14;
+
+function createDataStreamTexture() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 128;
+  const context = canvas.getContext('2d');
+  if (!context) throw new Error('ND-G08 could not create the procedural data-stream texture');
+
+  context.fillStyle = '#ffffff';
+  context.fillRect(0, 0, canvas.width, canvas.height);
+
+  // A tileable, low-contrast circuit pattern. Its white base preserves the
+  // existing material albedo while the moving cyan traces provide data motion.
+  for (let lane = 0; lane < 4; lane += 1) {
+    const y = 16 + lane * 32;
+    context.fillStyle = '#effaff';
+    context.fillRect(0, y - 1, canvas.width, 2);
+
+    for (let x = -54; x < canvas.width; x += 64) {
+      context.fillStyle = '#dff7fc';
+      context.fillRect(x + 8, y - 5, 22, 10);
+      context.fillStyle = '#bfeef7';
+      context.fillRect(x + 12, y - 2, 13, 4);
+      context.fillStyle = '#e7f8fc';
+      context.fillRect(x + 36, y - 3, 12, 6);
+    }
+  }
+
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.wrapS = THREE.RepeatWrapping;
+  texture.wrapT = THREE.RepeatWrapping;
+  texture.minFilter = THREE.LinearMipmapLinearFilter;
+  texture.magFilter = THREE.LinearFilter;
+  texture.generateMipmaps = true;
+  texture.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+  texture.needsUpdate = true;
+  return texture;
+}
+
+const dataStreamTexture = createDataStreamTexture();
+const uvScrollEffect = attachUvScrolling(dataStreamTexture, {
+  speed: DATA_TEXTURE_SCROLL_SPEED,
+  repeatDistance: DATA_TEXTURE_REPEAT_METERS,
+  direction: -1
+});
 const proceduralShaderConfig = {
   detail: graphicsProfile.proceduralDetailLevel,
   channelIntensity: graphicsProfile.proceduralChannelIntensity,
@@ -278,6 +330,7 @@ function buildWallPanels() {
   const positions = [];
   const colors = [];
   const proceduralUvs = [];
+  const textureUvs = [];
   const indices = [];
   const seamPositions = [];
   const angularPanels = 20;
@@ -305,6 +358,12 @@ function buildWallPanels() {
         z1, (sector + 1) / angularPanels,
         z0, (sector + 1) / angularPanels
       );
+      textureUvs.push(
+        z0 / DATA_TEXTURE_REPEAT_METERS, sector,
+        z1 / DATA_TEXTURE_REPEAT_METERS, sector,
+        z1 / DATA_TEXTURE_REPEAT_METERS, sector + 1,
+        z0 / DATA_TEXTURE_REPEAT_METERS, sector + 1
+      );
       const baseColor = new THREE.Color(palette[(row + sector * 3) % palette.length]);
       const variation = ((row + sector) % 5 === 0) ? 0.88 : 1;
       for (let i = 0; i < 4; i += 1) colors.push(baseColor.r * variation, baseColor.g * variation, baseColor.b * variation);
@@ -330,9 +389,11 @@ function buildWallPanels() {
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
   geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
   geometry.setAttribute('ndG03Uv', new THREE.Float32BufferAttribute(proceduralUvs, 2));
+  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(textureUvs, 2));
   geometry.setIndex(indices);
   geometry.computeVertexNormals();
   const wallPanelMaterial = new THREE.MeshStandardMaterial({
+    map: dataStreamTexture,
     vertexColors: true, metalness: 0.68, roughness: 0.48, side: THREE.DoubleSide,
     emissive: 0x071421, emissiveIntensity: 0.45
   });
@@ -388,17 +449,23 @@ for (let i = 0; i < 8; i += 1) {
   const points = [];
   for (let z = 0; z <= LINK_LENGTH; z += 8) points.push(wallPointAt(z, angle, 5.0, 4.48));
   const trace = new THREE.CatmullRomCurve3(points, false, 'catmullrom', 0.12);
-  const traceMaterial = new THREE.MeshBasicMaterial({ color: traceColors[i], toneMapped: false });
+  const traceMaterial = new THREE.MeshBasicMaterial({ map: dataStreamTexture, color: traceColors[i], toneMapped: false });
   traceMaterials.push(traceMaterial);
   signalChannelShaderEffects.push(attachSignalChannelShader(traceMaterial, {
     detail: proceduralShaderConfig.detail,
     intensity: proceduralShaderConfig.channelIntensity,
     speed: proceduralShaderConfig.speed
   }));
-  scene.add(new THREE.Mesh(
-    new THREE.TubeGeometry(trace, 4200, 0.026, 6, false),
-    traceMaterial
-  ));
+  const traceGeometry = new THREE.TubeGeometry(trace, 4200, 0.026, 6, false);
+  const traceUv = traceGeometry.getAttribute('uv');
+  for (let uvIndex = 0; uvIndex < traceUv.count; uvIndex += 1) {
+    traceUv.setX(
+      uvIndex,
+      traceUv.getX(uvIndex) * (LINK_LENGTH / DATA_TEXTURE_REPEAT_METERS) + i / 8
+    );
+  }
+  traceUv.needsUpdate = true;
+  scene.add(new THREE.Mesh(traceGeometry, traceMaterial));
 }
 
 // Wall-mounted signal lamps create depth cues and emphasize the side walls.
@@ -1669,6 +1736,7 @@ function renderFrame(timestamp = performance.now()) {
   lastProceduralRenderTimestamp = renderTimestamp;
   for (const effect of signalChannelShaderEffects) effect.setTime(proceduralShaderTime);
   for (const effect of tunnelPanelShaderEffects) effect.setTime(proceduralShaderTime);
+  uvScrollEffect.setTime(proceduralShaderTime);
 
   if (!composer) {
     renderer.render(scene, camera);
