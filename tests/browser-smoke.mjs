@@ -59,7 +59,10 @@ test('game loads, renders, and supports the core run controls', async () => {
         proceduralEffects: canvas.dataset.proceduralEffects,
         proceduralDetail: Number(canvas.dataset.proceduralDetail),
         fresnelRimEffects: canvas.dataset.fresnelRimEffects,
-        fresnelRimIntensity: Number(canvas.dataset.fresnelRimIntensity)
+        fresnelRimIntensity: Number(canvas.dataset.fresnelRimIntensity),
+        uvScrollEffects: canvas.dataset.uvScrollEffects,
+        uvScrollSpeed: Number(canvas.dataset.uvScrollSpeed),
+        uvScrollRepeatDistance: Number(canvas.dataset.uvScrollRepeatDistance)
       };
     });
 
@@ -79,6 +82,9 @@ test('game loads, renders, and supports the core run controls', async () => {
     assert.ok([0, 1, 2].includes(renderState.proceduralDetail), 'procedural shader detail should follow the selected quality tier');
     assert.equal(renderState.fresnelRimEffects, 'tunnel-panels,envelope,packets,rotating-gates,turbines,closing-walls', 'ND-G07 Fresnel rim shading should be attached to the intended material groups');
     assert.ok(Number.isFinite(renderState.fresnelRimIntensity) && renderState.fresnelRimIntensity > 0, 'Fresnel rim intensity should follow the selected quality tier');
+    assert.equal(renderState.uvScrollEffects, 'tunnel-panels,signal-channels', 'ND-G08 scrolling textures should be attached to tunnel panels and signal channels');
+    assert.equal(renderState.uvScrollSpeed, 14, 'ND-G08 scroll speed should match the configured world-space speed');
+    assert.equal(renderState.uvScrollRepeatDistance, 48, 'ND-G08 texture repeat distance should stay in world-space metres');
 
     const overlay = page.locator('#overlay');
     assert.equal(await overlay.isVisible(), true, 'start overlay should be visible before a run');
